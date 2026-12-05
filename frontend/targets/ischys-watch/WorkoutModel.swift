@@ -312,13 +312,20 @@ final class WorkoutModel: ObservableObject {
   /// reports it has ended. With no session running (heart-rate access off)
   /// nothing would report, and the Watch sat on the finished workout's pages
   /// until the phone happened to push a new state; so leave here instead.
-  func endSessionOrLeave(discard: Bool = false) {
+  ///
+  /// Returns whether a recording is being saved as a result: what a phone
+  /// finishing the workout is told, so that exactly one of the two writes it
+  /// to Health (#167).
+  @discardableResult
+  func endSessionOrLeave(discard: Bool = false) -> Bool {
     if WorkoutManager.shared.isRunning {
       if discard { WorkoutManager.shared.discard() } else { WorkoutManager.shared.end() }
+      return WorkoutManager.shared.savesRecording
     } else {
       finishSettled()
       stopTicking()
       screen = .start
+      return false
     }
   }
 

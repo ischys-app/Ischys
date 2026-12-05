@@ -76,4 +76,32 @@ struct SessionEnd {
     case save
     case discard
   }
+
+  // MARK: A finish started on the phone (#167)
+
+  /// Whether the recording is meant to be saved: what the Watch tells a phone
+  /// that is finishing, so the phone knows the Watch is the one writer.
+  var keepsRecording: Bool { !discard }
+
+  /// Whether `outcome` breaks the word given by `keepsRecording`: the
+  /// recording was meant to be saved and is being thrown away (too short, or
+  /// HealthKit never confirmed the end). The phone is then told, so it writes
+  /// the workout itself instead of waiting for a save that is not coming.
+  func missedSave(_ outcome: Outcome) -> Bool {
+    keepsRecording && outcome == .discard
+  }
+
+  /// How far the two clocks may disagree before a command counts as older
+  /// than the session it reached.
+  static let clockSkew: TimeInterval = 5
+
+  /// Whether an end command sent at `sentAt` is about the session that began
+  /// at `sessionStart`. A command the phone could not deliver at once is
+  /// queued, and can reach the Watch after the next workout has started: it
+  /// must not end, still less discard, that one. A command with no send time
+  /// (an older phone build) or a Watch with no session applies as before.
+  static func commandApplies(sentAt: Date?, sessionStart: Date?) -> Bool {
+    guard let sentAt, let sessionStart else { return true }
+    return sessionStart.timeIntervalSince(sentAt) <= clockSkew
+  }
 }

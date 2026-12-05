@@ -20,6 +20,13 @@ final class WorkoutManager: NSObject, ObservableObject {
   private var ending = SessionEnd()
   /// The session has been asked to end and HealthKit has not confirmed it yet.
   var isEnding: Bool { ending.isEnding }
+  /// When the current session began; nil with none. A queued end command
+  /// from the phone is checked against it (`SessionEnd.commandApplies`).
+  var currentSessionStart: Date? { sessionStart }
+  /// Whether a session is held whose recording is meant to be saved: what
+  /// the phone is told when it finishes, so that it does not write a second
+  /// entry of its own (#167).
+  var savesRecording: Bool { session != nil && ending.keepsRecording }
   /// A workout the phone launched us into while the previous session was still
   /// ending. Started as soon as that one is closed.
   private var startWhenClosed: HKWorkoutConfiguration?
@@ -215,6 +222,12 @@ final class WorkoutManager: NSObject, ObservableObject {
   @MainActor
   private func close(_ outcome: SessionEnd.Outcome, endedAt date: Date, confirmed: Bool) {
     let builder = self.builder
+    // The phone may be waiting on this save, told that we would make it. If
+    // it is not going to happen, say so, so the phone writes the workout now
+    // rather than after a long wait, or not at all (#167).
+    if ending.missedSave(confirmed ? outcome : .discard) {
+      PhoneLink.shared.workoutSaveFailed()
+    }
     if !confirmed {
       builder?.discardWorkout()
     } else {
@@ -237,7 +250,11 @@ final class WorkoutManager: NSObject, ObservableObject {
             // workout's and that the Watch wrote it, so a later edit to the
             // workout's time leaves this recording alone. HealthKit keeps the
             // UUID when the workout syncs to the phone.
-            if let workout { PhoneLink.shared.workoutSaved(uuid: workout.uuid.uuidString) }
+            if let workout {
+              PhoneLink.shared.workoutSaved(uuid: workout.uuid.uuidString)
+            } else {
+              PhoneLink.shared.workoutSaveFailed()
+            }
           }
         }
       }

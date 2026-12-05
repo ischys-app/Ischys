@@ -108,6 +108,72 @@ check("a clock set back does not stretch the wait") {
   return e.timedOut(now: at(40))
 }
 
+// --- a finish started on the phone (#167) ---
+
+check("a session told to stop is one the Watch will save") {
+  var e = SessionEnd()
+  _ = e.request(discard: false, now: t0)
+  return e.keepsRecording
+}
+
+check("a session told to discard is not one the Watch will save") {
+  var e = SessionEnd()
+  _ = e.request(discard: true, now: t0)
+  return !e.keepsRecording
+}
+
+check("a stop arriving behind a discard does not make the Watch claim a save") {
+  var e = SessionEnd()
+  _ = e.request(discard: true, now: t0)
+  _ = e.request(discard: false, now: at(1))
+  return !e.keepsRecording
+}
+
+check("a save the Watch promised but did not make is reported") {
+  // Too short, or HealthKit never confirmed the end: the recording is thrown
+  // away although the phone was told it would be saved.
+  var e = SessionEnd()
+  _ = e.request(discard: false, now: t0)
+  let outcome = e.settle(tooShort: true)
+  return outcome == .discard && e.missedSave(.discard)
+}
+
+check("a discard the user asked for is not a missed save") {
+  var e = SessionEnd()
+  _ = e.request(discard: true, now: t0)
+  return !e.missedSave(.discard)
+}
+
+check("a save that went ahead is not a missed save") {
+  var e = SessionEnd()
+  _ = e.request(discard: false, now: t0)
+  return !e.missedSave(.save)
+}
+
+let sent = at(0)
+
+check("a command with no send time ends the session, as before") {
+  SessionEnd.commandApplies(sentAt: nil, sessionStart: at(-600))
+}
+
+check("a command for the workout that was running ends it") {
+  SessionEnd.commandApplies(sentAt: sent, sessionStart: at(-1_800))
+}
+
+check("a command with no session running applies (it only leaves the pages)") {
+  SessionEnd.commandApplies(sentAt: sent, sessionStart: nil)
+}
+
+check("a queued command from an earlier workout leaves a newer session alone") {
+  // Finished on the phone with the Watch out of reach; the queued command is
+  // delivered only after the next workout has started recording.
+  !SessionEnd.commandApplies(sentAt: sent, sessionStart: at(300))
+}
+
+check("a session started a moment after the command, within clock skew, still ends") {
+  SessionEnd.commandApplies(sentAt: sent, sessionStart: at(1))
+}
+
 if failures > 0 {
   print("\(failures) failed")
   exit(1)

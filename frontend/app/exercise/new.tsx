@@ -174,7 +174,7 @@ export default function NewExercise() {
   const nameErr = nameError(name, { cleared: nameCleared, rejectedName });
   const canSave = editId
     ? loaded && initial !== null && name.trim().length > 0 && nameErr !== 'taken' && isFormChanged(initial, current) && !saving
-    : name.trim().length > 0 && !saving;
+    : name.trim().length > 0 && nameErr !== 'taken' && !saving;
 
   const onChangeName = (v: string) => {
     setName(v);

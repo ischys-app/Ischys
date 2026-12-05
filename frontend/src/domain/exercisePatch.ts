@@ -82,6 +82,24 @@ export function checkExercisePatch(
   return { ok: true, patch: out };
 }
 
+/**
+ * A new exercise's name, under the same rules as a rename: trimmed, not empty,
+ * and not one `otherNames` (every stored exercise) already has, which the
+ * launch-time de-duplication would otherwise silently merge it into.
+ */
+export function checkNewExerciseName(
+  name: string,
+  otherNames: Iterable<string>,
+): { ok: true; name: string } | { ok: false; reason: 'empty_name' | 'duplicate_name' } {
+  const trimmed = name.trim();
+  if (!trimmed) return { ok: false, reason: 'empty_name' };
+  const key = exerciseNameKey(trimmed);
+  for (const other of otherNames) {
+    if (exerciseNameKey(other) === key) return { ok: false, reason: 'duplicate_name' };
+  }
+  return { ok: true, name: trimmed };
+}
+
 /** The `exercises` columns a checked patch writes. Secondary muscles live in their own table. */
 export function exerciseRowPatch(patch: ExercisePatch, now: number): Record<string, unknown> {
   const row: Record<string, unknown> = { updatedAt: now };

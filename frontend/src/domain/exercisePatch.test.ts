@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   checkExercisePatch,
+  checkNewExerciseName,
   exerciseNameKey,
   exerciseRowPatch,
   patchChangesKind,
@@ -121,4 +122,19 @@ test('row patch maps fields to columns, recomputes initials and stamps updatedAt
 
 test('uniqueIds keeps first-seen order', () => {
   assert.deepEqual(uniqueIds(['b', 'a', 'b']), ['b', 'a']);
+});
+
+// --- a new exercise's name ---------------------------------------------------
+
+test('a new exercise takes a trimmed, unused name', () => {
+  assert.deepEqual(checkNewExerciseName('  Pendlay Row ', ['Bench Press']), { ok: true, name: 'Pendlay Row' });
+});
+
+test('a new exercise may not take a name another has, under the de-duplication key', () => {
+  assert.deepEqual(checkNewExerciseName('bench press ', ['Bench Press']), { ok: false, reason: 'duplicate_name' });
+  assert.deepEqual(checkNewExerciseName('ЖИМ ЛЁЖА', ['Жим лёжа']), { ok: false, reason: 'duplicate_name' });
+});
+
+test('a new exercise needs a name', () => {
+  assert.deepEqual(checkNewExerciseName('   ', []), { ok: false, reason: 'empty_name' });
 });

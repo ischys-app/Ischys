@@ -44,6 +44,7 @@ import { t } from '../i18n/t';
 import { initialsOf } from './initials';
 import {
   checkExercisePatch,
+  checkNewExerciseName,
   exerciseNameKey,
   exerciseRowPatch,
   patchChangesKind,
@@ -103,12 +104,17 @@ export async function createExercise(body: {
   how_to_steps?: string[] | null;
 }): Promise<ExerciseOut> {
   const id = newId();
-  await atomically(async () => {
-    await db.insert(schema.exercises).values({
+  await atomically(async (tx) => {
+    // Same rule as a rename: a name another exercise has would be folded into
+    // it by the launch-time de-duplication. Throws `ExercisePatchError`.
+    const checked = checkNewExerciseName(body.name, await otherExerciseNames(undefined, tx));
+    if (!checked.ok) throw new ExercisePatchError(checked.reason);
+    const name = checked.name;
+    await tx.insert(schema.exercises).values({
       id,
       userId: LOCAL_USER_ID,
-      name: body.name,
-      initials: initialsOf(body.name),
+      name,
+      initials: initialsOf(name),
       kind: body.kind,
       equipment: body.equipment,
       categoryId: body.category_id ?? null,
@@ -119,7 +125,7 @@ export async function createExercise(body: {
     });
     const secondary = body.secondary_muscle_ids ?? [];
     if (secondary.length) {
-      await db
+      await tx
         .insert(schema.exerciseSecondaryMuscles)
         .values(secondary.map((muscleId) => ({ exerciseId: id, muscleId })));
     }

@@ -58,6 +58,17 @@ export const exerciseSecondaryMuscles = sqliteTable(
   (t) => ({ pk: primaryKey({ columns: [t.exerciseId, t.muscleId] }) }),
 );
 
+// A table, not a column on `exercises`, so catalog seeding can never wipe a
+// star. Per profile for free: each profile has its own database file. Cascades
+// so a merge or the launch-time de-duplication deleting a starred exercise
+// never trips the foreign key (the merge moves the star to the survivor first).
+export const favoriteExercises = sqliteTable('favorite_exercises', {
+  exerciseId: text('exercise_id')
+    .primaryKey()
+    .references(() => exercises.id, { onDelete: 'cascade' }),
+  createdAt: integer('created_at').notNull(),
+});
+
 export const routines = sqliteTable('routines', {
   id: text('id').primaryKey(),
   userId: text('user_id'),

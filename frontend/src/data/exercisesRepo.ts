@@ -40,6 +40,15 @@ import {
 } from './recordStore';
 import { t } from '../i18n/t';
 import { initialsOf } from './initials';
+import {
+  checkExercisePatch,
+  exerciseNameKey,
+  exerciseRowPatch,
+  patchChangesKind,
+  uniqueIds,
+  type ExercisePatch,
+  type PatchRejection,
+} from '../domain/exercisePatch';
 
 export { initialsOf };
 
@@ -116,18 +125,112 @@ export async function createExercise(body: {
   return getExercise(id);
 }
 
+/** Why `patchExercise` refused an edit; the message is the user-facing line. */
+export class ExercisePatchError extends Error {
+  reason: PatchRejection;
+  constructor(reason: PatchRejection) {
+    super(t(PATCH_MESSAGE[reason]));
+    this.name = 'ExercisePatchError';
+    this.reason = reason;
+  }
+}
+
+const PATCH_MESSAGE = {
+  not_custom: 'editExercise.notCustom',
+  kind_locked: 'editExercise.kindLocked',
+  empty_name: 'editExercise.nameRequired',
+  duplicate_name: 'editExercise.nameTaken',
+} as const satisfies Record<PatchRejection, string>;
+
+/**
+ * Whether any completed set hangs off this exercise, in any workout status (an
+ * active workout's done sets count). Once one does, its kind is locked.
+ */
+export async function hasLoggedSets(id: string, exec: Executor = db): Promise<boolean> {
+  const rows = await exec
+    .select({ id: schema.workoutSets.id })
+    .from(schema.workoutSets)
+    .innerJoin(
+      schema.workoutExercises,
+      eq(schema.workoutExercises.id, schema.workoutSets.workoutExerciseId),
+    )
+    .where(and(eq(schema.workoutExercises.exerciseId, id), eq(schema.workoutSets.done, 1)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Stored names of every exercise except `exceptId`. */
+async function otherExerciseNames(exceptId: string | undefined, exec: Executor = db): Promise<string[]> {
+  const rows = await exec
+    .select({ id: schema.exercises.id, name: schema.exercises.name })
+    .from(schema.exercises);
+  return rows.filter((r) => r.id !== exceptId).map((r) => r.name);
+}
+
+/**
+ * Whether another exercise already has this name under the launch-time
+ * de-duplication's key (trimmed, case-insensitive). For the edit form's inline
+ * check; `patchExercise` with `rejectDuplicateName` enforces the same rule.
+ * Compared in JS, not SQL: SQLite's lower() only folds ASCII.
+ */
+export async function isExerciseNameTaken(name: string, exceptId?: string): Promise<boolean> {
+  const key = exerciseNameKey(name);
+  return (await otherExerciseNames(exceptId)).some((n) => exerciseNameKey(n) === key);
+}
+
+/**
+ * Changes an exercise, under the rules in `domain/exercisePatch`: structural
+ * fields (category, equipment, kind, muscles) only on custom exercises, no kind
+ * change once sets are logged, a non-empty trimmed name. `secondary_muscle_ids`
+ * replaces the whole set. Throws `ExercisePatchError` on a refused patch.
+ *
+ * `rejectDuplicateName` (the edit form) also refuses renaming to a name another
+ * exercise has, which the launch-time de-duplication would otherwise silently
+ * merge. Off for the merge flow's rename and for DemoSlot, which keep their
+ * previous behaviour.
+ */
 export async function patchExercise(
   id: string,
-  body: Partial<{ name: string; how_to_steps: string[] | null; demo_url: string | null }>,
+  body: ExercisePatch,
+  opts: { rejectDuplicateName?: boolean } = {},
 ): Promise<ExerciseOut> {
-  const patch: Record<string, unknown> = { updatedAt: nowMs() };
-  if (body.name !== undefined) {
-    patch.name = body.name;
-    patch.initials = initialsOf(body.name);
-  }
-  if (body.how_to_steps !== undefined) patch.howToSteps = body.how_to_steps;
-  if (body.demo_url !== undefined) patch.demoUrl = body.demo_url;
-  await db.update(schema.exercises).set(patch).where(eq(schema.exercises.id, id));
+  await atomically(async (tx) => {
+    const row = (
+      await tx
+        .select({ isCustom: schema.exercises.isCustom, kind: schema.exercises.kind, name: schema.exercises.name })
+        .from(schema.exercises)
+        .where(eq(schema.exercises.id, id))
+    )[0];
+    if (!row) throw new Error('exercise not found');
+    const logged = patchChangesKind(row, body) ? await hasLoggedSets(id, tx) : false;
+    const others =
+      opts.rejectDuplicateName && body.name !== undefined
+        ? await otherExerciseNames(id, tx)
+        : undefined;
+    const checked = checkExercisePatch(
+      { isCustom: row.isCustom !== 0, kind: row.kind, name: row.name },
+      body,
+      logged,
+      others,
+    );
+    if (!checked.ok) throw new ExercisePatchError(checked.reason);
+    const { patch } = checked;
+    await tx
+      .update(schema.exercises)
+      .set(exerciseRowPatch(patch, nowMs()))
+      .where(eq(schema.exercises.id, id));
+    if (patch.secondary_muscle_ids !== undefined) {
+      await tx
+        .delete(schema.exerciseSecondaryMuscles)
+        .where(eq(schema.exerciseSecondaryMuscles.exerciseId, id));
+      const secondary = uniqueIds(patch.secondary_muscle_ids);
+      if (secondary.length) {
+        await tx
+          .insert(schema.exerciseSecondaryMuscles)
+          .values(secondary.map((muscleId) => ({ exerciseId: id, muscleId })));
+      }
+    }
+  });
   return getExercise(id);
 }
 
@@ -654,7 +757,7 @@ export async function dedupeExercisesByName(): Promise<number> {
     .from(schema.exercises);
   const byKey = new Map<string, { id: string; isCustom: number }[]>();
   for (const e of all) {
-    const key = e.name.trim().toLowerCase();
+    const key = exerciseNameKey(e.name);
     const list = byKey.get(key) ?? [];
     list.push({ id: e.id, isCustom: e.isCustom });
     byKey.set(key, list);

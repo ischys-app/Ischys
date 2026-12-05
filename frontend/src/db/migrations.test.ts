@@ -1,0 +1,42 @@
+/** Run with: npm test. Runs the real migration SQL in node:sqlite; no Expo involved. */
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+
+const DIR = join(import.meta.dirname, '..', '..', 'drizzle');
+const journal = JSON.parse(readFileSync(join(DIR, 'meta', '_journal.json'), 'utf8')) as { entries: { idx: number; tag: string }[] };
+const tags = journal.entries.map((e) => e.tag);
+
+test('journal, migrations.js and the .sql files list the same migrations in order', () => {
+  const files = readdirSync(DIR).filter((f) => f.endsWith('.sql')).map((f) => f.slice(0, -4)).sort();
+  assert.deepEqual(tags, files);
+  assert.deepEqual(journal.entries.map((e) => e.idx), tags.map((_, i) => i));
+  const js = readFileSync(join(DIR, 'migrations.js'), 'utf8');
+  tags.forEach((tag, i) => {
+    const m = `m${String(i).padStart(4, '0')}`;
+    assert.ok(js.includes(`import ${m} from './${tag}.sql';`), `${tag} not imported as ${m}`);
+    assert.match(js, new RegExp(`\\b${m}\\b[,\\s]*(\\n|})`), `${m} not registered`);
+  });
+});
+
+function migrated(): DatabaseSync {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
+  for (const tag of tags) {
+    for (const stmt of readFileSync(join(DIR, `${tag}.sql`), 'utf8').split('--> statement-breakpoint')) {
+      if (stmt.trim()) db.exec(stmt);
+    }
+  }
+  return db;
+}
+
+test('a favourite must name an existing exercise and goes when the exercise does', () => {
+  const db = migrated();
+  db.exec(`INSERT INTO exercises (id, name) VALUES ('e1', 'Row')`);
+  db.exec(`INSERT INTO favorite_exercises (exercise_id, created_at) VALUES ('e1', 1)`);
+  assert.throws(() => db.exec(`INSERT INTO favorite_exercises (exercise_id, created_at) VALUES ('nope', 1)`));
+  db.exec(`DELETE FROM exercises WHERE id = 'e1'`);
+  assert.equal((db.prepare('SELECT count(*) AS n FROM favorite_exercises').get() as { n: number }).n, 0);
+});

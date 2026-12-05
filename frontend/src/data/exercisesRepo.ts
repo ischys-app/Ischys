@@ -20,6 +20,7 @@ import { sessionMetric, type SetLike } from '../domain/stats';
 import { getBodyweightKg, resolveWorkoutBodyweight } from '../lib/bodyweight';
 import { getCountWarmups } from '../lib/warmupVolume';
 import {
+  favouriteAfterMerge,
   groupDuplicates,
   type MergeCandidate,
   type MergeReason,
@@ -626,7 +627,8 @@ async function activelyReferenced(ids: string[], ex: Executor = db): Promise<Set
  * workout_exercise_id, so re-pointing the parent carries them), reconciles PRs
  * by recomputing from the survivor's now-combined history — the records, the
  * PR flags on its sets and the PR counts of the workouts involved — and
- * deletes each discarded exercise plus its secondary-muscle links. Blocks if a live workout
+ * deletes each discarded exercise plus its secondary-muscle links, keeping a favourite
+ * star on the survivor if any merged exercise had one. Blocks if a live workout
  * references any candidate. Atomic — a crash mid-merge leaves nothing half-done.
  */
 export async function mergeExercises(
@@ -692,6 +694,19 @@ export async function mergeExercises(
     // 3. Drop the discarded rows' PRs; the survivor's are recomputed below from
     //    the now-combined history, which keeps the higher value per metric.
     await tx.delete(schema.personalRecords).where(inArray(schema.personalRecords.exerciseId, losers));
+
+    // 3b. The survivor is a favourite if any merged exercise was. The losers'
+    //     favourite rows go with them by cascade in step 4.
+    const favRows = await tx
+      .select({ id: schema.favoriteExercises.exerciseId })
+      .from(schema.favoriteExercises)
+      .where(inArray(schema.favoriteExercises.exerciseId, [survivorId, ...losers]));
+    if (favouriteAfterMerge(survivorId, losers, new Set(favRows.map((r) => r.id)))) {
+      await tx
+        .insert(schema.favoriteExercises)
+        .values({ exerciseId: survivorId, createdAt: now })
+        .onConflictDoNothing();
+    }
 
     // 4. Delete the discarded exercises + their secondary-muscle links.
     await tx

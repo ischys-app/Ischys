@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  favouriteAfterMerge,
   groupDuplicates,
   nameSimilarity,
   normalizeName,
@@ -210,4 +211,11 @@ test('prMetricLabel maps slugs to the mock labels', () => {
   assert.equal(prMetricLabel('est_1rm'), '1RM');
   assert.equal(prMetricLabel('best_set'), 'Best set');
   assert.equal(prMetricLabel('max_reps'), 'Most reps');
+});
+
+test('the merged exercise is a favourite if any merged one was', () => {
+  assert.equal(favouriteAfterMerge('s', ['a', 'b'], new Set(['b'])), true);
+  assert.equal(favouriteAfterMerge('s', ['a'], new Set(['s'])), true);
+  assert.equal(favouriteAfterMerge('s', ['a', 'b'], new Set(['other'])), false);
+  assert.equal(favouriteAfterMerge('s', [], new Set()), false);
 });

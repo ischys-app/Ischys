@@ -9,11 +9,12 @@
  * and a finish sync can outlive a switch to someone else's profile, so
  * healthSync passes `deviceDb` (always the owner's file) rather than `db`.
  */
-import { and, desc, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, ne } from 'drizzle-orm';
 
 import { db, type Executor } from '../db/client';
 import * as schema from '../db/schema';
 import { healthEntryFromRow, type HealthEntry } from '../domain/healthEntry';
+import type { LateSaveCandidate } from '../lib/lateWatchSave';
 
 export async function getWorkoutHealthEntry(
   workoutId: string,
@@ -76,6 +77,31 @@ export async function recordedHealthUuids(ex: Executor = db): Promise<{ id: stri
     .from(schema.workouts)
     .where(isNotNull(schema.workouts.healthWorkoutUuid));
   return rows.flatMap((r) => (r.uuid ? [{ id: r.id, uuid: r.uuid }] : []));
+}
+
+/**
+ * The workouts started at or after `since` (epoch ms) that record a Health
+ * entry, with the window each covers: what a Watch save heard late is matched
+ * against (lib/lateWatchSave.ts).
+ */
+export async function healthEntriesSince(since: number, ex: Executor = db): Promise<LateSaveCandidate[]> {
+  const rows = await ex
+    .select({
+      id: schema.workouts.id,
+      startedAt: schema.workouts.startedAt,
+      endedAt: schema.workouts.endedAt,
+      durationSeconds: schema.workouts.durationSeconds,
+      uuid: schema.workouts.healthWorkoutUuid,
+      writer: schema.workouts.healthWorkoutWriter,
+    })
+    .from(schema.workouts)
+    .where(and(isNotNull(schema.workouts.healthWorkoutWriter), gte(schema.workouts.startedAt, since)));
+  return rows.map((r) => ({
+    id: r.id,
+    entry: healthEntryFromRow(r.uuid, r.writer),
+    startedAt: r.startedAt,
+    endedAt: r.endedAt ?? r.startedAt + r.durationSeconds * 1000,
+  }));
 }
 
 /** A workout's span, for matching a watch session to it (lib/wearSession.ts). */

@@ -42,6 +42,7 @@ import {
   pushStartWatchState,
   pushWatchState,
   removeWatchDuplicates,
+  settleLateWatchSaves,
   setWatchThemeId,
   syncFinishedWorkout,
 } from '../src/lib/healthSync';
@@ -307,8 +308,12 @@ function useWatchDuplicateCleanup(dbReady: boolean) {
     // Missing workout read access is what hides the Watch's recordings from
     // the phone, so it is asked for first: the sweep can only see with it.
     void askForMissingHealthAccess().then(() => removeWatchDuplicates());
+    // Needs no read access: a Watch save heard while Health was locked.
+    void settleLateWatchSaves();
     const resumed = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void removeWatchDuplicates();
+      if (state !== 'active') return;
+      void removeWatchDuplicates();
+      void settleLateWatchSaves();
     });
     return () => resumed.remove();
   }, [dbReady]);

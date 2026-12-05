@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 import * as WearLink from '../wear-link';
+import type { OwnRemovalStatus } from '../../src/lib/lateWatchSave';
 import type { WatchHandoff } from '../../src/lib/watchFinish';
 
 /** Aggregates over a workout's window. A field is null when no Watch recorded it. */
@@ -70,6 +71,7 @@ type HealthNativeModule = {
   replaceWorkout?(uuid: string, startedAt: number, endedAt: number): Promise<Record<string, unknown>>;
   removeIfWatchRecorded?(uuid: string, excluding: string[]): Promise<Record<string, unknown>>;
   phoneWorkoutEntries?(sinceMs: number): Promise<string[] | null>;
+  removeOwnWorkout?(uuid: string): Promise<Record<string, unknown>>;
   shouldRequestAuthorization?(): Promise<boolean>;
   isWatchAppInstalled?(): boolean;
   readWorkoutMetrics(startedAt: number, endedAt: number): Promise<WorkoutMetrics>;
@@ -363,6 +365,28 @@ export const removeIfWatchRecorded = async (
   }
 };
 
+/**
+ * Deletes the entry the PHONE wrote, `uuid`, once the Watch has said it saved
+ * its own recording of the same workout (#167; src/lib/lateWatchSave.ts).
+ * Needs write access only. An entry the Watch wrote is never touched
+ * (`notOurs`). iOS only: anywhere else, or on an older native module, it is
+ * `unavailable`. Never throws.
+ */
+export const removeOwnWorkout = async (uuid: string): Promise<OwnRemovalStatus> => {
+  if (!native || typeof native.removeOwnWorkout !== 'function') return 'unavailable';
+  try {
+    const status = (await native.removeOwnWorkout(uuid))?.status;
+    return status === 'removed' ||
+      status === 'missing' ||
+      status === 'notOurs' ||
+      status === 'unavailable'
+      ? status
+      : 'failed';
+  } catch {
+    return 'failed';
+  }
+};
+
 /** Avg/max HR and energy a Watch recorded for [startedAt, endedAt]. */
 export const readWorkoutMetrics = async (
   startedAt: number,
@@ -514,8 +538,11 @@ export type WatchAction =
   /**
    * The Watch confirming it saved this session's HKWorkout (see healthSync).
    * `uuid` is that HKWorkout's; absent from a Watch build that predates #90.
+   * `startedAt`/`endedAt` (epoch ms): when the recording ran, so a save heard
+   * after the phone wrote its own entry can be matched to its workout (#167);
+   * absent from older Watch builds.
    */
-  | { action: 'workoutSaved'; uuid?: string }
+  | { action: 'workoutSaved'; uuid?: string; startedAt?: number; endedAt?: number }
   /**
    * The Watch saying a save it was meant to make did not happen (too short,
    * the end never confirmed, or HealthKit refused), so the phone writes the

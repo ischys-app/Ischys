@@ -296,6 +296,36 @@ final class WorkoutEntries {
     return await discard(phoneEntry) ? .removed(recording.workout.uuid) : .failed
   }
 
+  enum OwnRemovalOutcome: String {
+    /// The phone's entry was deleted.
+    case removed
+    /// Health answered, and has no such entry any more.
+    case missing
+    /// The entry is not one the phone wrote. Nothing was done to it.
+    case notOurs
+    /// Nothing changed: the query or the delete did not go through (a locked
+    /// phone refuses both).
+    case failed
+
+    var payload: [String: Any] { ["status": rawValue] }
+  }
+
+  /// Deletes the entry the PHONE wrote, `uuid`, because the Watch has told the
+  /// phone it saved its own recording of the same workout (#167; see
+  /// src/lib/lateWatchSave.ts, which decides that it is the same workout).
+  ///
+  /// Unlike `removeIfWatchRecorded` this does not look for the recording in
+  /// Health, so it needs no read access: an app always sees, and may delete,
+  /// what it wrote itself. Anything written on the Watch is never touched.
+  func removeOwn(uuid: UUID) async -> OwnRemovalOutcome {
+    guard let stored = await workouts(matching: HKQuery.predicateForObject(with: uuid)) else {
+      return .failed
+    }
+    guard let entry = stored.first else { return .missing }
+    guard writer(of: entry) == .phone else { return .notOurs }
+    return await discard(entry) ? .removed : .failed
+  }
+
   // MARK: Replacing
 
   /// Gives an entry the PHONE wrote a new start and end: HealthKit samples

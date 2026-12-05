@@ -251,7 +251,8 @@ final class WorkoutManager: NSObject, ObservableObject {
             // workout's time leaves this recording alone. HealthKit keeps the
             // UUID when the workout syncs to the phone.
             if let workout {
-              PhoneLink.shared.workoutSaved(uuid: workout.uuid.uuidString)
+              PhoneLink.shared.workoutSaved(
+                uuid: workout.uuid.uuidString, start: workout.startDate, end: workout.endDate)
             } else {
               PhoneLink.shared.workoutSaveFailed()
             }

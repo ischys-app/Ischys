@@ -200,7 +200,16 @@ final class PhoneLink: NSObject, WCSessionDelegate {
   /// write a duplicate. The phone reads the absence of this (a timeout) as "the
   /// Watch didn't save" and writes the workout itself — no finished workout lost.
   /// `uuid` is the saved HKWorkout's, which the phone stores against the workout.
-  func workoutSaved(uuid: String) { send(["action": "workoutSaved", "uuid": uuid]) }
+  /// `start`/`end` are when the recording ran (epoch ms over the wire): a phone
+  /// that wrote its own entry before this arrived matches it to that workout by
+  /// them, and takes its own entry back (#167).
+  func workoutSaved(uuid: String, start: Date, end: Date) {
+    send([
+      "action": "workoutSaved", "uuid": uuid,
+      "startedAt": start.timeIntervalSince1970 * 1000,
+      "endedAt": end.timeIntervalSince1970 * 1000,
+    ])
+  }
   /// The recording was meant to be saved and was not (too short, the end never
   /// confirmed, or the save failed). A phone that finished the workout and was
   /// told we would save it then writes it itself at once (#167).

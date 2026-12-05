@@ -277,6 +277,12 @@ export function phoneFinishPlan(handoff: WatchHandoff): {
       return { waitMs: WATCH_SAVE_AFTER_HANDOFF_MS, recheck: true };
     case 'queued':
       return { waitMs: null, recheck: true };
+    case 'noSession':
+      // No session held is not proof of no recording: a Watch that ended its
+      // own session a moment ago (it could not reach the phone to ask, and
+      // queued its Finish) is still closing and saving it, and answers that
+      // it has nothing. So the phone writes, and looks again later.
+      return { waitMs: null, recheck: true };
     default:
       return { waitMs: null, recheck: false };
   }

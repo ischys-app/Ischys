@@ -255,7 +255,9 @@ test('a Watch that says it is saving is the one writer: the phone waits for it',
 });
 
 test('a Watch with no session to save leaves the phone to write at once', () => {
-  assert.deepEqual(phoneFinishPlan('noSession'), { waitMs: null, recheck: false });
+  // Still rechecked: a Watch that closed its own session a moment ago holds
+  // none, yet its save of that recording can still be on its way.
+  assert.deepEqual(phoneFinishPlan('noSession'), { waitMs: null, recheck: true });
 });
 
 test('no Watch at all: the phone writes at once', () => {

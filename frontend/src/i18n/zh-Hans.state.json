@@ -8370,9 +8370,9 @@
     "zhHash": "d2909f1647e7c891"
   },
   "plist:NSHealthShareUsageDescription": {
-    "enHash": "742c99463a4d92bd",
-    "status": "ok",
-    "zhHash": "d5df119995f21461"
+    "enHash": "35dcee700d483948",
+    "status": "manual",
+    "zhHash": "334a35ab37cf1d8f"
   },
   "plist:NSHealthUpdateUsageDescription": {
     "enHash": "151bdcbe7b84fadb",

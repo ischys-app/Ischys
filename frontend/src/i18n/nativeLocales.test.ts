@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import app from '../../app.json' with { type: 'json' };
+import plistEn from '../../locales/en.json' with { type: 'json' };
 
 for (const l of ['ru', 'el', 'es']) {
   test(`${l} is not an iOS native localization`, () => {
@@ -27,3 +28,12 @@ test('ru, el and es are Android supported locales', () => {
   const loc = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-localization');
   for (const l of ['ru', 'el', 'es']) assert.ok(loc[1].supportedLocales.android.includes(l), l);
 });
+
+test('app.json Health usage strings match locales/en.json', () => {
+  const { expo } = app as any;
+  for (const k of ['NSHealthShareUsageDescription', 'NSHealthUpdateUsageDescription'])
+    assert.equal(expo.ios.infoPlist[k], (plistEn as Record<string, string>)[k], k);
+});
+
+test('the Health read string names AirPods', () =>
+  assert.match((plistEn as Record<string, string>).NSHealthShareUsageDescription, /AirPods/));

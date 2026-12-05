@@ -213,19 +213,23 @@ export default function WorkoutSummary() {
 
   // Bodyweight, for the "Set your bodyweight" link a just-finished workout
   // with no calories gets. Undefined until read, so the link never flashes.
+  // Read again on every focus: the link leads to Settings, and once a
+  // bodyweight is set there it must be gone when the user comes back.
   const [bodyweightKg, setBodyweightKgState] = useState<number | null | undefined>(undefined);
-  useEffect(() => {
-    if (!justFinished) return;
-    let cancelled = false;
-    void getBodyweightKg()
-      .catch(() => null)
-      .then((kg) => {
-        if (!cancelled) setBodyweightKgState(kg);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [justFinished]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!justFinished) return;
+      let cancelled = false;
+      void getBodyweightKg()
+        .catch(() => null)
+        .then((kg) => {
+          if (!cancelled) setBodyweightKgState(kg);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [justFinished]),
+  );
 
   const [summary, setSummary] = useState<WorkoutSummaryOut | null>(() =>
     workoutId ? getSummary(workoutId) : null,

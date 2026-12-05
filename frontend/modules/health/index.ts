@@ -546,9 +546,11 @@ export type WatchAction =
   /**
    * The Watch saying a save it was meant to make did not happen (too short,
    * the end never confirmed, or HealthKit refused), so the phone writes the
-   * workout itself without waiting any longer (#167).
+   * workout itself without waiting any longer (#167). `sentAt` (epoch ms, the
+   * Watch's clock): a copy queued after the live send failed can arrive much
+   * later, and counts from then; absent from older Watch builds.
    */
-  | { action: 'workoutSaveFailed' }
+  | { action: 'workoutSaveFailed'; sentAt?: number }
   /**
    * Wear OS only: what the Watch's session measured, sent once as it ends and
    * is kept (not on a discard). Takes the place of `workoutSaved` there — the

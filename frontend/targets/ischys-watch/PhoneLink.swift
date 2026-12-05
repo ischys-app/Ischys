@@ -143,6 +143,26 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     }
   }
 
+  /// `send`, for a message the phone must not miss: if the live send fails it
+  /// is queued as well. The phone may then hear it twice, and takes the second
+  /// as the same message (#167).
+  private func sendReliably(_ payload: [String: Any]) {
+    let s = WCSession.default
+    guard s.activationState == .activated else { return }
+    if s.isReachable {
+      s.sendMessage(
+        payload, replyHandler: nil,
+        errorHandler: { _ in
+          // The session may have been deactivated meanwhile; queuing on one
+          // that is not activated does nothing.
+          guard WCSession.default.activationState == .activated else { return }
+          WCSession.default.transferUserInfo(payload)
+        })
+    } else {
+      s.transferUserInfo(payload)
+    }
+  }
+
   /// `unit` is the unit `weight` is in — the one the Watch was showing. Sent
   /// with the set so the phone converts the right way even if the preference
   /// changed while this message was in flight.
@@ -203,8 +223,10 @@ final class PhoneLink: NSObject, WCSessionDelegate {
   /// `start`/`end` are when the recording ran (epoch ms over the wire): a phone
   /// that wrote its own entry before this arrived matches it to that workout by
   /// them, and takes its own entry back (#167).
+  ///
+  /// Sent live and, if that fails, queued: lost, the phone writes a second entry.
   func workoutSaved(uuid: String, start: Date, end: Date) {
-    send([
+    sendReliably([
       "action": "workoutSaved", "uuid": uuid,
       "startedAt": start.timeIntervalSince1970 * 1000,
       "endedAt": end.timeIntervalSince1970 * 1000,
@@ -213,7 +235,11 @@ final class PhoneLink: NSObject, WCSessionDelegate {
   /// The recording was meant to be saved and was not (too short, the end never
   /// confirmed, or the save failed). A phone that finished the workout and was
   /// told we would save it then writes it itself at once (#167).
-  func workoutSaveFailed() { send(["action": "workoutSaveFailed"]) }
+  /// Sent live and, if that fails, queued, with when it was sent: a queued copy
+  /// can reach the phone long after, and must not count for a later finish.
+  func workoutSaveFailed() {
+    sendReliably(["action": "workoutSaveFailed", "sentAt": Date().timeIntervalSince1970 * 1000])
+  }
 
   /// Live sensor metrics, pushed frequently. Sent live when the phone app is
   /// reachable; otherwise coalesced into the application context so the newest HR

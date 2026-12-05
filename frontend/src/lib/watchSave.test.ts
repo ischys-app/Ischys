@@ -149,3 +149,49 @@ test('a save confirmed after a reported failure counts', async () => {
   log.note({ action: 'workoutSaved', uuid: 'u3' });
   assert.equal(await log.wait(1_000, 5), true);
 });
+
+test('a failure the Watch reported long ago, delivered late, does not end a new wait (#167)', async () => {
+  // Sent live and lost, then queued: it reaches the phone only as the next
+  // workout finishes, and is about the last one.
+  const { clock, log } = logAt(1_000);
+  clock.now = 600_000;
+  const waiting = log.wait(600_000, 60_000);
+  log.note({ action: 'workoutSaveFailed', sentAt: 2_000 });
+  // Still waiting: this finish's own save then ends it.
+  clock.now = 600_100;
+  log.note({ action: 'workoutSaved', uuid: 'u4' });
+  assert.equal(await waiting, true);
+});
+
+test('a failure sent for this finish counts, with the clocks a little apart', async () => {
+  const { clock, log } = logAt(1_000);
+  clock.now = 10_000;
+  const waiting = log.wait(10_000, 60_000);
+  clock.now = 12_000;
+  // The Watch's clock a few seconds behind the phone's.
+  log.note({ action: 'workoutSaveFailed', sentAt: 8_000 });
+  assert.equal(await waiting, false);
+});
+
+test('the same failure heard twice (live and queued) is one failure', async () => {
+  const { clock, log } = logAt(1_000);
+  clock.now = 2_000;
+  log.note({ action: 'workoutSaveFailed', sentAt: 2_000 });
+  clock.now = 3_000;
+  log.note({ action: 'workoutSaved', uuid: 'u5' });
+  clock.now = 4_000;
+  log.note({ action: 'workoutSaveFailed', sentAt: 2_000 });
+  assert.equal(await log.wait(1_500, 5), true);
+});
+
+test('the same save heard again during a later finish does not count for it', async () => {
+  // Sent live and also queued: the queued copy of the last workout's save
+  // reaches the phone as the next workout finishes.
+  const { clock, log } = logAt(1_000);
+  clock.now = 2_000;
+  log.note({ action: 'workoutSaved', uuid: 'last' });
+  clock.now = 600_000;
+  const waiting = log.wait(600_000, 50);
+  log.note({ action: 'workoutSaved', uuid: 'last' });
+  assert.equal(await waiting, false);
+});

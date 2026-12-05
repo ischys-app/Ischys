@@ -15,7 +15,13 @@
  * No imports and no native calls, so it runs under `npm test`.
  */
 
-type SaveAction = { action: string; uuid?: unknown };
+type SaveAction = { action: string; uuid?: unknown; sentAt?: unknown };
+
+/**
+ * How far the Watch's clock may be behind the phone's before a failure it
+ * reports counts as older than the finish it reached.
+ */
+const CLOCK_SKEW_MS = 5_000;
 
 export function createWatchSaveLog(now: () => number = Date.now) {
   // Epoch ms of the latest confirmation; 0 when there has been none.
@@ -27,25 +33,40 @@ export function createWatchSaveLog(now: () => number = Date.now) {
   // there has been none. A finish started on the phone waits a long time for
   // a Watch that said it is saving, and this ends that wait at once.
   let failedAt = 0;
-  // Installed by the finish that is waiting, so a report wakes it.
-  let wake: ((saved: boolean) => void) | null = null;
+  // When the Watch sent that failure, by its own clock; null when it did not say.
+  let failureSentAt: number | null = null;
+  // Installed by the finish that is waiting, so a report wakes it. `at` is when
+  // the report counts from.
+  let wake: ((saved: boolean, at: number) => void) | null = null;
 
   /** Records `a` if it is a save confirmation or a failed save; ignores the rest. */
   const note = (a: SaveAction, at: number = now()): void => {
     if (a.action === 'workoutSaveFailed') {
-      if (at < failedAt) return;
-      failedAt = at;
+      // The Watch sends a failure live and, if that fails, queued as well, so
+      // the same one can arrive twice, the second long after (#167).
+      const sentAt = typeof a.sentAt === 'number' && Number.isFinite(a.sentAt) ? a.sentAt : null;
+      if (sentAt != null && sentAt === failureSentAt) return;
+      // A queued one can reach the phone during a later finish: it counts
+      // from when it was sent, not from when it arrived.
+      const stamp = sentAt == null ? at : Math.min(at, sentAt + CLOCK_SKEW_MS);
+      if (stamp < failedAt) return;
+      failedAt = stamp;
+      failureSentAt = sentAt;
       // A save already on record from later still stands.
-      if (failedAt > savedAt) wake?.(false);
+      if (failedAt > savedAt) wake?.(false, stamp);
       return;
     }
     if (a.action !== 'workoutSaved') return;
     // Never backwards: a buffered confirmation recorded after a live one has
     // landed is the older of the two.
     if (at < savedAt) return;
+    const uuid = typeof a.uuid === 'string' && a.uuid.length > 0 ? a.uuid : null;
+    // The same save heard again: the Watch queues a copy when the live send
+    // fails, and it can arrive during a later finish, which it is not about.
+    if (uuid != null && uuid === savedUuid) return;
     savedAt = at;
-    savedUuid = typeof a.uuid === 'string' && a.uuid.length > 0 ? a.uuid : null;
-    wake?.(true);
+    savedUuid = uuid;
+    wake?.(true, at);
   };
 
   return {
@@ -59,6 +80,7 @@ export function createWatchSaveLog(now: () => number = Date.now) {
       savedAt = 0;
       savedUuid = null;
       failedAt = 0;
+      failureSentAt = null;
     },
 
     /**
@@ -105,7 +127,10 @@ export function createWatchSaveLog(now: () => number = Date.now) {
           clearTimeout(timer);
           resolve(saved);
         };
-        const woken = (saved: boolean) => done(saved);
+        // A report from before this finish began is another workout's.
+        const woken = (saved: boolean, at: number) => {
+          if (at >= since) done(saved);
+        };
         wake = woken;
         const timer = setTimeout(() => done(false), waitMs);
       });

@@ -2648,6 +2648,26 @@ export const strings: Record<string, StringDef> = {
     en: 'Could not save',
     note: 'Alert title when creating a custom exercise fails.',
   },
+  'editExercise.title': {
+    en: 'Edit Exercise',
+    note: 'Header title of the edit form for a custom exercise. Title case like "New Exercise".',
+  },
+  'editExercise.nameRequired': {
+    en: 'Name can\'t be empty',
+    note: 'Error line under the name field when it is cleared.',
+  },
+  'editExercise.nameTaken': {
+    en: 'An exercise with this name already exists',
+    note: 'Error line under the name field when another exercise already has this name (ignoring upper/lower case).',
+  },
+  'editExercise.kindLocked': {
+    en: 'Kind can\'t change once you\'ve logged sets.',
+    note: 'Note under the disabled Kind segment (weighted / bodyweight). Use the same word as the KIND caption.',
+  },
+  'editExercise.notCustom': {
+    en: 'Only exercises you created can be edited.',
+    note: 'Error when an edit reaches a built-in exercise. Rare.',
+  },
   'library.all': {
     en: 'All',
     note: 'First filter chip in the exercise library: show every category. Max 6 characters; chip.',
@@ -2708,6 +2728,62 @@ export const strings: Record<string, StringDef> = {
   'library.aboutLabel': {
     en: 'About {name}',
     note: 'Screen-reader label of the info button on an exercise row; {name} is the exercise name. Not visible.',
+  },
+  'library.favourites': {
+    en: 'Favourites',
+    note: 'Filter chip in the exercise library showing only favourites. Max 12 characters; chip.',
+  },
+  'library.favouritesSection': {
+    en: 'FAVOURITES',
+    note: 'Section header above favourite exercises in the library. Upper case in English.',
+  },
+  'library.favAdded': {
+    en: 'Added to favourites',
+    note: 'Toast after long-pressing an exercise to star it.',
+  },
+  'library.favRemoved': {
+    en: 'Removed from favourites',
+    note: 'Toast after long-pressing an exercise to unstar it.',
+  },
+  'library.noFavMatch': {
+    en: 'No favourites match "{query}"',
+    note: 'Empty state when a search inside the Favourites filter finds nothing; {query} is what the user typed.',
+  },
+  'library.noFavourites': {
+    en: 'No favourites yet. Long-press an exercise or tap its star to add one.',
+    note: 'Empty state of the Favourites filter when there are none.',
+  },
+  'library.searchAll': {
+    en: 'Search all exercises',
+    note: 'Button under the no-match state that switches the filter to All. Max 28 characters.',
+  },
+  'library.favA11y': {
+    en: '{name}, favourite',
+    note: 'Screen-reader label of a favourite row; {name} is the exercise name.',
+  },
+  'exerciseDetail.editLabel': {
+    en: 'Edit exercise',
+    note: 'Screen-reader label of the pencil button in the Exercise Detail header.',
+  },
+  'exerciseDetail.favAdd': {
+    en: 'Add to favourites',
+    note: 'Screen-reader label / action of the star when the exercise is not a favourite.',
+  },
+  'exerciseDetail.favRemove': {
+    en: 'Remove from favourites',
+    note: 'Screen-reader label / action of the star when the exercise is a favourite.',
+  },
+  'exerciseDetail.noMusclesTitle': {
+    en: 'No muscles set',
+    note: 'Title of a card on a custom exercise that has no primary muscle. One line.',
+  },
+  'exerciseDetail.noMusclesBody': {
+    en: 'Add them so this exercise counts in your muscle map.',
+    note: 'Body of the no-muscles card. "Muscle map" is the body diagram screen.',
+  },
+  'exerciseDetail.addMuscles': {
+    en: 'Add muscles',
+    note: 'Button in the no-muscles card that opens the edit form. Max 18 characters.',
   },
   'exerciseDetail.loadFailed': {
     en: 'Failed to load exercise',

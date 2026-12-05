@@ -235,6 +235,8 @@ const NOT_A_COUNT: Record<string, string> = {
   "routineView.colTarget": "weight or unit value, not a count",
   "library.noMatch": "name, label or text value, not a count",
   "library.aboutLabel": "name, label or text value, not a count",
+  "library.noFavMatch": "name, label or text value, not a count",
+  "library.favA11y": "name, label or text value, not a count",
   "exerciseDetail.perMonth": "weight or unit value, not a count",
   "exerciseDetail.pointLabel": "ordinal position label",
   "health.offFor": "name, label or text value, not a count",

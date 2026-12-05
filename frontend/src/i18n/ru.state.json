@@ -9323,5 +9323,100 @@
     "enHash": "491bfa03ae5629b5",
     "status": "ok",
     "ruHash": "72960a6204bad87a"
+  },
+  "ui:exerciseDetail.editLabel": {
+    "enHash": "ce85d985d87a8c37",
+    "status": "manual",
+    "ruHash": "549b01f287df2dce"
+  },
+  "ui:exerciseDetail.favAdd": {
+    "enHash": "9e619bff6d556032",
+    "status": "manual",
+    "ruHash": "2a6b5f7278c0d6b9"
+  },
+  "ui:exerciseDetail.favRemove": {
+    "enHash": "a5bdecedf4ee6419",
+    "status": "manual",
+    "ruHash": "334c3299a8999a82"
+  },
+  "ui:exerciseDetail.noMusclesTitle": {
+    "enHash": "a504346ff41d1ac2",
+    "status": "manual",
+    "ruHash": "489a08ebd7933311"
+  },
+  "ui:exerciseDetail.noMusclesBody": {
+    "enHash": "bed09c1a1e6f6c74",
+    "status": "manual",
+    "ruHash": "a3285cc0cbbb89d7"
+  },
+  "ui:exerciseDetail.addMuscles": {
+    "enHash": "edf905eaadd40154",
+    "status": "manual",
+    "ruHash": "3864521f458659e4"
+  },
+  "ui:editExercise.title": {
+    "enHash": "9137e949349b175e",
+    "status": "manual",
+    "ruHash": "549b01f287df2dce"
+  },
+  "ui:editExercise.nameRequired": {
+    "enHash": "55bdade4be07bd1d",
+    "status": "manual",
+    "ruHash": "b7ed92aeeda9f333"
+  },
+  "ui:editExercise.nameTaken": {
+    "enHash": "dd293f34617ef588",
+    "status": "manual",
+    "ruHash": "6b4113bba2aec918"
+  },
+  "ui:editExercise.kindLocked": {
+    "enHash": "6cad7690bf4d287b",
+    "status": "manual",
+    "ruHash": "80f5cc489d673504"
+  },
+  "ui:editExercise.notCustom": {
+    "enHash": "6d2d8b51dcc4d2f8",
+    "status": "manual",
+    "ruHash": "40bfcce891a3d5c2"
+  },
+  "ui:library.favourites": {
+    "enHash": "d97d51d37092b10c",
+    "status": "manual",
+    "ruHash": "e4c1d01c5c8f2193"
+  },
+  "ui:library.favouritesSection": {
+    "enHash": "7a5716b0fe044d9f",
+    "status": "manual",
+    "ruHash": "3059e96c38386a96"
+  },
+  "ui:library.favAdded": {
+    "enHash": "9eaf34a3b1445935",
+    "status": "manual",
+    "ruHash": "6527a13f1e2fecdd"
+  },
+  "ui:library.favRemoved": {
+    "enHash": "9cdbeebe0813dbc5",
+    "status": "manual",
+    "ruHash": "52b2f921c5274d98"
+  },
+  "ui:library.noFavMatch": {
+    "enHash": "6051f39c3e44ee21",
+    "status": "manual",
+    "ruHash": "6c7a8a32534ef2ec"
+  },
+  "ui:library.noFavourites": {
+    "enHash": "e4ee7b686308536e",
+    "status": "manual",
+    "ruHash": "fec22693f7f33e68"
+  },
+  "ui:library.searchAll": {
+    "enHash": "e805917f466ed225",
+    "status": "manual",
+    "ruHash": "d1c686b4483c5976"
+  },
+  "ui:library.favA11y": {
+    "enHash": "6df2fd08e04d7aaa",
+    "status": "manual",
+    "ruHash": "73fd55c36772a947"
   }
 }

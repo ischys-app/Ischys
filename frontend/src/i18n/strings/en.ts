@@ -1060,7 +1060,23 @@ export const strings: Record<string, StringDef> = {
   },
   'workoutHeader.cal': {
     en: 'CAL',
-    note: 'Stat label in the workout header strip for active calories from the Watch. Upper case in English. Max 4 characters; fixed-width column.',
+    note: 'Stat label in the workout header strip for active calories (Watch, heart-rate sensor or estimate). Upper case in English. Max 4 characters; fixed-width column.',
+  },
+  'workoutHeader.est': {
+    en: 'est.',
+    note: "Abbreviation of 'estimated' after a calorie number, in the workout header and on the workout summary. Max 4 characters, lower case in English.",
+  },
+  'workoutHeader.calA11y': {
+    en: '{kcal} active calories',
+    note: 'Screen-reader label. Not visible. The workout header calories column when measured; {kcal} is a whole number.',
+  },
+  'workoutHeader.calA11yEstimated': {
+    en: 'About {kcal} active calories, estimated',
+    note: 'Screen-reader label. Not visible. The workout header calories column when estimated from bodyweight; {kcal} is a whole number.',
+  },
+  'workoutHeader.hrA11y': {
+    en: 'Heart rate, {bpm} beats per minute',
+    note: 'Screen-reader label. Not visible. The workout header heart-rate column; {bpm} is a whole number.',
   },
   'plateSheet.title': {
     en: 'Plates',
@@ -1390,6 +1406,30 @@ export const strings: Record<string, StringDef> = {
   'summary.statSets': {
     en: 'SETS',
     note: 'Stat label on the workout summary. Upper case in English. Max 9 characters; fixed-width column.',
+  },
+  'summary.statCalories': {
+    en: 'ACTIVE CALORIES',
+    note: 'Stat label of the full-width active calories card on the workout summary. Upper case in English. Max 20 characters.',
+  },
+  'summary.kcal': {
+    en: 'kcal',
+    note: 'Unit after the active calories number on the workout summary (kilocalories). Lower case; keep "kcal" where the language uses it.',
+  },
+  'summary.caloriesEstimatedNote': {
+    en: 'From your bodyweight and active time',
+    note: 'Small note beside an estimated active calories number on the workout summary. Up to two short lines.',
+  },
+  'summary.calA11y': {
+    en: 'Active calories, {kcal}',
+    note: 'Screen-reader label. Not visible. The workout summary active calories card when measured; {kcal} is a whole number.',
+  },
+  'summary.calA11yEstimated': {
+    en: 'Active calories, about {kcal}, estimated from your bodyweight',
+    note: 'Screen-reader label. Not visible. The workout summary active calories card when estimated; {kcal} is a whole number.',
+  },
+  'summary.setBodyweight': {
+    en: 'Set your bodyweight to estimate calories',
+    note: 'Link on the workout summary that opens the bodyweight setting, shown when a workout got no calories because no bodyweight is set.',
   },
   'summary.prBanner_one': {
     en: '{count} New Personal Record',
@@ -2918,7 +2958,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Device phrase in "{device} · asked 12 Jun" on the Health screen. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.intro': {
-    en: 'Save finished workouts as Traditional Strength Training, and read heart rate and calories live from your Apple Watch.',
+    en: 'Save finished workouts as Traditional Strength Training, and read heart rate and calories live from Apple Watch, AirPods or another heart-rate sensor.',
     note: 'Intro paragraph on the Health screen before connecting. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.next': {
@@ -2974,11 +3014,11 @@ export const strings: Record<string, StringDef> = {
     note: 'Label of a Health read row. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readHR.offDesc': {
-    en: 'Live BPM from an Apple Watch',
+    en: 'Live BPM from Apple Watch or AirPods',
     note: 'Description of a Health read row when it is switched off. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readHR.explainer': {
-    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Heart rate needs an Apple Watch worn during the session.',
+    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Heart rate needs an Apple Watch, or on iOS 26 and later AirPods or another heart-rate sensor, during the session.',
     note: 'Explanation shown when a Health read row is expanded and nothing has arrived. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readEnergy.label': {
@@ -2990,7 +3030,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Description of a Health read row when it is switched off. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readEnergy.explainer': {
-    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Active energy needs an Apple Watch worn during the session.',
+    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Measured active energy needs an Apple Watch, or AirPods or another heart-rate sensor. Without one, Ischys estimates it from your bodyweight.',
     note: 'Explanation shown when a Health read row is expanded and nothing has arrived. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readBody.label': {
@@ -3334,7 +3374,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Settings row label and title of the bodyweight sheet.',
   },
   'settings.bodyweightSub': {
-    en: 'Counts toward volume for bodyweight moves',
+    en: 'Counts toward volume and calories',
     note: 'Sub line under the Bodyweight row in Settings.',
   },
   'settings.notSet': {
@@ -3342,7 +3382,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Value of the Bodyweight row when no bodyweight is stored.',
   },
   'settings.bodyweightText': {
-    en: 'Used to count bodyweight movements — pull-ups, dips, push-ups — toward your volume. It\'s snapshotted onto each workout, so changing it never rewrites past sessions.',
+    en: 'Used to count bodyweight movements — pull-ups, dips, push-ups — toward your volume, and to estimate calories when no heart rate is available. It\'s snapshotted onto each workout, so changing it never rewrites past sessions.',
     note: 'Explanation in the bodyweight sheet.',
   },
   'settings.bodyweightField': {

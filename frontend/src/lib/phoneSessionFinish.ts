@@ -56,8 +56,10 @@ export const LOOKUP_ATTEMPTS = 20;
  * entry is then looked up later, healthEntry.ts `needsLookup`). Without a
  * session, the plain write as before.
  *
- * `saveWorkout(afterSession)`: true when a session ran, whose own samples are
- * already in Health, so the caller writes only the estimate top-up with it.
+ * `saveWorkout(afterSession)`: true when a session was saved (its own samples
+ * are already in Health), so the caller writes only the estimate top-up with
+ * it; false for the full best-known energy (no session, or one whose stop gave
+ * no totals and is discarded).
  * `sessionSettled` is true once the session was saved (or tried to be); when
  * false the caller discards it. Never throws, and writes at most one entry.
  */
@@ -70,8 +72,11 @@ export async function phoneEntryWrite<F extends { uuid: string; writer: 'phone' 
 }): Promise<{ found: F | null; phoneSaved: Saved | null; sessionSettled: boolean }> {
   const plain = (afterSession: boolean) => d.saveWorkout(afterSession).catch(() => null);
   if (!d.phoneTotals) return { found: null, phoneSaved: await plain(false), sessionSettled: false };
+  // No totals: the native side had no session to stop (a later start dropped
+  // it, or it never attached), so none of its energy can be in Health. The
+  // plain write then carries the full best-known value, not just the top-up.
   const totals = await d.phoneTotals.catch(() => null);
-  if (totals == null) return { found: null, phoneSaved: await plain(true), sessionSettled: false };
+  if (totals == null) return { found: null, phoneSaved: await plain(false), sessionSettled: false };
 
   const uuid = await d.savePhoneSession().catch(() => null);
   if (uuid) return { found: null, phoneSaved: { saved: true, uuid }, sessionSettled: true };

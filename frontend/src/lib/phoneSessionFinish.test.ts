@@ -102,10 +102,34 @@ test('Health never answers: no write at all rather than a possible second entry'
   assert.deepEqual(r, { found: null, phoneSaved: null, sessionSettled: true });
 });
 
-test('a session whose stop gave no totals is not saved (left to the discard); the plain write stands in', async () => {
+test('a session whose stop gave no totals is not saved (left to the discard); the plain write stands in with the full value', async () => {
+  // The discarded session leaves nothing in Health, so the entry must carry
+  // the whole best-known energy, not only the estimate top-up (0 when measured).
   const f = fakes({ totals: null });
   const r = await phoneEntryWrite(f.deps);
-  assert.deepEqual(f.calls, ['saveWorkout(afterSession)']);
+  assert.deepEqual(f.calls, ['saveWorkout']);
+  assert.deepEqual(r, { found: null, phoneSaved: { saved: true, uuid: 'PLAIN' }, sessionSettled: false });
+});
+
+test('a session whose stop rejected: one plain write with the full value, no session save, no lookup', async () => {
+  const calls: string[] = [];
+  const r = await phoneEntryWrite({
+    phoneTotals: Promise.reject(new Error('stop failed')),
+    savePhoneSession: async () => {
+      calls.push('savePhoneSession');
+      return 'S';
+    },
+    lookup: async () => {
+      calls.push('lookup');
+      return { status: 'none' } as const;
+    },
+    saveWorkout: async (afterSession: boolean) => {
+      calls.push(afterSession ? 'saveWorkout(afterSession)' : 'saveWorkout');
+      return { saved: true, uuid: 'PLAIN' };
+    },
+    wait: async () => {},
+  });
+  assert.deepEqual(calls, ['saveWorkout']);
   assert.equal(r.sessionSettled, false);
 });
 

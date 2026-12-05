@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formFromExercise, isFormChanged, isNameEmpty, patchFromForm, stepsFromText } from './exerciseForm.ts';
+import {
+  formFromExercise,
+  isFormChanged,
+  isNameEmpty,
+  nameError,
+  patchFromForm,
+  stepsFromText,
+} from './exerciseForm.ts';
 
 const EQUIP = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band', 'other'];
 const ex = {
@@ -69,4 +76,23 @@ test('the patch carries every field, trimmed, with none equipment as other', () 
 
 test('a locked kind is left out of the patch', () => {
   assert.equal('kind' in patchFromForm(formFromExercise(ex, EQUIP), { kindLocked: true }), false);
+});
+
+test('nameError: nothing on open, even for an empty name', () => {
+  assert.equal(nameError('', { cleared: false, rejectedName: null }), null);
+  assert.equal(nameError('Row', { cleared: false, rejectedName: null }), null);
+});
+
+test('nameError: required once the field has been emptied', () => {
+  assert.equal(nameError('  ', { cleared: true, rejectedName: null }), 'required');
+  assert.equal(nameError('Row', { cleared: true, rejectedName: null }), null);
+});
+
+test('nameError: taken while the name is still the one the save refused', () => {
+  assert.equal(nameError('Bench ', { cleared: false, rejectedName: 'Bench' }), 'taken');
+  assert.equal(nameError('Bench 2', { cleared: false, rejectedName: 'Bench' }), null);
+});
+
+test('nameError: an empty name reads as required, not taken', () => {
+  assert.equal(nameError('', { cleared: true, rejectedName: 'Bench' }), 'required');
 });

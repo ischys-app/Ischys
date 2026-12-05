@@ -53,6 +53,20 @@ export function isNameEmpty(name: string): boolean {
   return name.trim().length === 0;
 }
 
+/**
+ * The error line under the name field. "Required" only once the user has
+ * emptied the field (never on open); "taken" while the name is still the one
+ * a save refused as another exercise's.
+ */
+export function nameError(
+  name: string,
+  o: { cleared: boolean; rejectedName: string | null },
+): 'required' | 'taken' | null {
+  if (isNameEmpty(name)) return o.cleared ? 'required' : null;
+  if (o.rejectedName !== null && name.trim() === o.rejectedName.trim()) return 'taken';
+  return null;
+}
+
 /** What the form would save, normalised so whitespace, order and none/other don't count as edits. */
 function normalised(f: ExerciseFormState): string {
   return JSON.stringify([

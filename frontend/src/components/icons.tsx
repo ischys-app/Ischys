@@ -444,3 +444,13 @@ export function FigureIcon({ size = 17, color, strokeWidth = 2 }: IconProps) {
     </Svg>
   );
 }
+
+/** Padlock: the locked Kind segment on Edit Exercise. */
+export function LockIcon({ size = 13, color, strokeWidth = 2.2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={5} y={11} width={14} height={10} rx={2} stroke={color} strokeWidth={strokeWidth} {...common} />
+      <Path d="M8 11V8a4 4 0 018 0v3" stroke={color} strokeWidth={strokeWidth} {...common} />
+    </Svg>
+  );
+}

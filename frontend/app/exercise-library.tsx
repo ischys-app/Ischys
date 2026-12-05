@@ -76,6 +76,7 @@ export default function ExerciseLibrary() {
   useThemed();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
   const params = useLocalSearchParams<{ workoutId?: string; pick?: string; browse?: string }>();
   const workoutId = Array.isArray(params.workoutId) ? params.workoutId[0] : params.workoutId;
   const pickParam = Array.isArray(params.pick) ? params.pick[0] : params.pick;
@@ -342,7 +343,10 @@ export default function ExerciseLibrary() {
     [categories, showFavChip],
   );
 
-  const headerBottom = 158; // px reserved for the absolute header (matches HTML).
+  // The list starts where the absolute header ends. Measured, because a fixed
+  // guess left the first section title (FAVOURITES / YOUR LIFTS) under the
+  // header; the guess only covers the first frame.
+  const headerBottom = headerHeight ?? 158 + insets.top;
   const ctaHeight = 52;
   // The floating stack the toast sits above: Add, plus Merge (and Add as
   // superset when adding to a workout) once two are picked; 44 high, gap 10.
@@ -372,7 +376,7 @@ export default function ExerciseLibrary() {
         sections={sections}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{
-          paddingTop: headerBottom + insets.top,
+          paddingTop: headerBottom,
           paddingHorizontal: 12,
           paddingBottom: scrollBottomPad,
         }}
@@ -425,7 +429,10 @@ export default function ExerciseLibrary() {
       />
 
       {/* HEADER (absolute, blurred). */}
-      <View style={[styles.header, { paddingTop: 54 + insets.top }]}>
+      <View
+        style={[styles.header, { paddingTop: 54 + insets.top }]}
+        onLayout={(e) => setHeaderHeight(Math.round(e.nativeEvent.layout.height))}
+      >
         <View style={styles.headerTop}>
           <Pressable onPress={() => router.back()} hitSlop={8}>
             <Text style={styles.cancel}>{t('common.cancel')}</Text>

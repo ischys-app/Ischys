@@ -23,18 +23,29 @@ export function createWatchSaveLog(now: () => number = Date.now) {
   // The UUID it carried: which Health entry is the Watch's. Null from a Watch
   // build that predates sending it.
   let savedUuid: string | null = null;
-  // Installed by the finish that is waiting, so a confirmation wakes it.
-  let wake: (() => void) | null = null;
+  // Epoch ms of the latest report that the Watch could NOT save (#167); 0 when
+  // there has been none. A finish started on the phone waits a long time for
+  // a Watch that said it is saving, and this ends that wait at once.
+  let failedAt = 0;
+  // Installed by the finish that is waiting, so a report wakes it.
+  let wake: ((saved: boolean) => void) | null = null;
 
-  /** Records `a` if it is a save confirmation; ignores every other action. */
+  /** Records `a` if it is a save confirmation or a failed save; ignores the rest. */
   const note = (a: SaveAction, at: number = now()): void => {
+    if (a.action === 'workoutSaveFailed') {
+      if (at < failedAt) return;
+      failedAt = at;
+      // A save already on record from later still stands.
+      if (failedAt > savedAt) wake?.(false);
+      return;
+    }
     if (a.action !== 'workoutSaved') return;
     // Never backwards: a buffered confirmation recorded after a live one has
     // landed is the older of the two.
     if (at < savedAt) return;
     savedAt = at;
     savedUuid = typeof a.uuid === 'string' && a.uuid.length > 0 ? a.uuid : null;
-    wake?.();
+    wake?.(true);
   };
 
   return {
@@ -47,6 +58,7 @@ export function createWatchSaveLog(now: () => number = Date.now) {
     forget(): void {
       savedAt = 0;
       savedUuid = null;
+      failedAt = 0;
     },
 
     /**
@@ -76,11 +88,14 @@ export function createWatchSaveLog(now: () => number = Date.now) {
 
     /**
      * Resolves true once the Watch confirms a save recorded at or after
-     * `since`, or false if none lands within `waitMs`. One already on record
-     * counts, which closes the race where the confirmation beats the waiter.
+     * `since`, or false if none lands within `waitMs` or the Watch reports
+     * that it could not save. One already on record counts, which closes the
+     * race where the report beats the waiter; of a save and a failure both on
+     * record, the later one decides.
      */
     wait(since: number, waitMs: number): Promise<boolean> {
-      if (savedAt > 0 && savedAt >= since) return Promise.resolve(true);
+      if (savedAt > 0 && savedAt >= since && savedAt >= failedAt) return Promise.resolve(true);
+      if (failedAt > 0 && failedAt >= since && failedAt > savedAt) return Promise.resolve(false);
       return new Promise((resolve) => {
         let settled = false;
         const done = (saved: boolean) => {
@@ -90,7 +105,7 @@ export function createWatchSaveLog(now: () => number = Date.now) {
           clearTimeout(timer);
           resolve(saved);
         };
-        const woken = () => done(true);
+        const woken = (saved: boolean) => done(saved);
         wake = woken;
         const timer = setTimeout(() => done(false), waitMs);
       });

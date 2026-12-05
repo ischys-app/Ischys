@@ -474,6 +474,25 @@ public class HealthModule: Module {
       }
     }
 
+    /// Ends the Watch session when the user finishes on the phone, and settles
+    /// which of the two writes the workout to Health (#167). Resolves:
+    ///
+    /// - "watchSaves": the Watch answered that it is saving its recording. The
+    ///   phone leaves the entry to it.
+    /// - "noSession": the Watch answered with nothing to save.
+    /// - "queued": the Watch could not answer now (out of reach, the send
+    ///   failed, or no answer in `handoffTimeout`). The command is queued for
+    ///   when it can be delivered: a discard when `fallbackDiscard`, because
+    ///   the phone writes the entry itself; a stop otherwise.
+    /// - "none": no paired Watch with the Ischys app.
+    ///
+    /// Never rejects.
+    AsyncFunction("endWatchWorkout") { (fallbackDiscard: Bool, promise: Promise) in
+      PhoneConnectivity.shared.endWatchWorkout(fallbackDiscard: fallbackDiscard) { outcome in
+        promise.resolve(outcome)
+      }
+    }
+
     OnDestroy {
       self.stopHR()
     }
@@ -518,6 +537,8 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
   /// subscribes, and without it the phone takes the Watch not to have saved
   /// and can write a second Health workout.
   private static let saveConfirmation = "workoutSaved"
+  /// The Watch reporting that a save it promised did not happen (#167).
+  private static let saveFailure = "workoutSaveFailed"
 
   private let pendingLock = NSLock()
   private var pendingActions: [[String: Any]] = []
@@ -543,6 +564,7 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
   func bufferIfUnheard(_ payload: [String: Any]) -> Bool {
     guard let action = payload["action"] as? String,
           Self.completingActions.contains(action) || action == Self.saveConfirmation
+            || action == Self.saveFailure
     else { return false }
     pendingLock.lock()
     defer { pendingLock.unlock() }
@@ -572,6 +594,61 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
       session.sendMessage(state, replyHandler: nil, errorHandler: nil)
     }
     try? session.updateApplicationContext(state)
+  }
+
+  /// How long a finish on the phone waits for the Watch to answer its stop
+  /// before treating it as out of reach. The Watch answers as soon as it has
+  /// asked its session to end, well under a second while it is reachable.
+  static let handoffTimeout: TimeInterval = 8
+
+  /// `endWatchWorkout` (see the module). `done` is called exactly once.
+  func endWatchWorkout(fallbackDiscard: Bool, done: @escaping (String) -> Void) {
+    guard WCSession.isSupported() else { return done("none") }
+    let session = WCSession.default
+    guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled
+    else { return done("none") }
+
+    // Sent with every form of the command, so a queued one that reaches the
+    // Watch after its next workout has begun leaves that one alone.
+    let sentAt = Date().timeIntervalSince1970 * 1000
+    let fallback: [String: Any] = ["cmd": fallbackDiscard ? "discard" : "stop", "sentAt": sentAt]
+    let once = Once(done)
+    let queue = { _ = session.transferUserInfo(fallback) }
+
+    guard session.isReachable else {
+      queue()
+      once.settle("queued")
+      return
+    }
+    session.sendMessage(
+      ["cmd": "stop", "sentAt": sentAt],
+      replyHandler: { reply in
+        once.settle((reply["saving"] as? Bool) == true ? "watchSaves" : "noSession")
+      },
+      errorHandler: { _ in
+        if once.settle("queued") { queue() }
+      })
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.handoffTimeout) {
+      if once.settle("queued") { queue() }
+    }
+  }
+
+  /// Hands over one answer, the first; reports whether it was the first.
+  private final class Once {
+    private let lock = NSLock()
+    private var done: ((String) -> Void)?
+
+    init(_ done: @escaping (String) -> Void) { self.done = done }
+
+    @discardableResult
+    func settle(_ outcome: String) -> Bool {
+      lock.lock()
+      let call = done
+      done = nil
+      lock.unlock()
+      call?(outcome)
+      return call != nil
+    }
   }
 
   private func forward(_ message: [String: Any]) {

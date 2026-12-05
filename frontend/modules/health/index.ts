@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 import * as WearLink from '../wear-link';
+import type { WatchHandoff } from '../../src/lib/watchFinish';
 
 /** Aggregates over a workout's window. A field is null when no Watch recorded it. */
 export type WorkoutMetrics = {
@@ -77,6 +78,7 @@ type HealthNativeModule = {
   stopHeartRateUpdates(): void;
   startWatchWorkout(): void;
   stopWatchWorkout(discard: boolean): void;
+  endWatchWorkout?(fallbackDiscard: boolean): Promise<string>;
   updateWatchState(state: Record<string, unknown>): void;
   consumeWatchActions?(): Promise<Record<string, unknown>[]>;
   readBodyMeasurements?(): Promise<Record<string, { value: number; measuredAt: number; uuid: string }>>;
@@ -454,6 +456,37 @@ export const startWatchWorkout = (): void =>
 export const stopWatchWorkout = (discard = false): void =>
   WearLink.handlesWatch ? WearLink.stopWorkout(discard) : native?.stopWatchWorkout(discard);
 
+/**
+ * Ends the Watch session for a finish started on the phone, and says which of
+ * the two writes the workout to Health (#167; `WatchHandoff` in
+ * src/lib/watchFinish.ts). `fallback`: what a Watch that cannot answer now is
+ * queued, a discard (the phone writes) or a stop (it saves).
+ *
+ * A Wear OS watch saves nothing itself, so there it is told to stop and the
+ * answer is "none". So is it with no native module. An older native module
+ * without the call gets the plain stop, and "watchSaves", which keeps the
+ * old wait-then-write behaviour.
+ */
+export const endWatchWorkout = async (fallback: 'stop' | 'discard'): Promise<WatchHandoff> => {
+  if (WearLink.handlesWatch) {
+    WearLink.stopWorkout(false);
+    return 'none';
+  }
+  if (!native) return 'none';
+  if (typeof native.endWatchWorkout !== 'function') {
+    native.stopWatchWorkout(false);
+    return 'watchSaves';
+  }
+  try {
+    const outcome = await native.endWatchWorkout(fallback === 'discard');
+    return outcome === 'watchSaves' || outcome === 'noSession' || outcome === 'queued'
+      ? outcome
+      : 'none';
+  } catch {
+    return 'queued';
+  }
+};
+
 /** A control the user tapped on the Watch. Applied by the phone (JS is source of truth). */
 export type WatchAction =
   /**
@@ -483,6 +516,12 @@ export type WatchAction =
    * `uuid` is that HKWorkout's; absent from a Watch build that predates #90.
    */
   | { action: 'workoutSaved'; uuid?: string }
+  /**
+   * The Watch saying a save it was meant to make did not happen (too short,
+   * the end never confirmed, or HealthKit refused), so the phone writes the
+   * workout itself without waiting any longer (#167).
+   */
+  | { action: 'workoutSaveFailed' }
   /**
    * Wear OS only: what the Watch's session measured, sent once as it ends and
    * is kept (not on a discard). Takes the place of `workoutSaved` there — the

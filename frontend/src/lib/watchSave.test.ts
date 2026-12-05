@@ -114,3 +114,38 @@ test('a profile switch forgets the confirmation, but a waiting finish still hear
   assert.equal(await waiting, true);
   assert.equal(log.uuid, 'u2');
 });
+
+test('the Watch reporting a failed save ends the wait at once, unsaved (#167)', async () => {
+  const { clock, log } = logAt(1_000);
+  const waiting = log.wait(1_000, 60_000);
+  clock.now = 1_500;
+  log.note({ action: 'workoutSaveFailed' });
+  assert.equal(await waiting, false);
+});
+
+test('a failure reported since the finish began counts for a wait that starts later', async () => {
+  const { clock, log } = logAt(1_000);
+  clock.now = 1_500;
+  log.note({ action: 'workoutSaveFailed' });
+  const started = Date.now();
+  assert.equal(await log.wait(1_000, 60_000), false);
+  assert.ok(Date.now() - started < 1_000);
+});
+
+test('a failure from before the finish began does not end its wait', async () => {
+  const { clock, log } = logAt(1_000);
+  log.note({ action: 'workoutSaveFailed' });
+  clock.now = 2_000;
+  const waiting = log.wait(1_500, 5_000);
+  log.note({ action: 'workoutSaved', uuid: 'u2' });
+  assert.equal(await waiting, true);
+});
+
+test('a save confirmed after a reported failure counts', async () => {
+  const { clock, log } = logAt(1_000);
+  clock.now = 1_200;
+  log.note({ action: 'workoutSaveFailed' });
+  clock.now = 1_400;
+  log.note({ action: 'workoutSaved', uuid: 'u3' });
+  assert.equal(await log.wait(1_000, 5), true);
+});

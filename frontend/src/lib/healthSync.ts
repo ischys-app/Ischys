@@ -40,7 +40,13 @@ import { activeProfile, isOwnerActive, onProfileSwitch } from './activeProfile';
 import { acceptsWatchMessage, createInFlight } from './ownerHealthGate';
 import { recordReadReceipt } from './healthReceipts';
 import { setBodyweightKg } from './bodyweight';
-import { watchMayHaveSaved, watchSaveWaitMs } from './watchFinish';
+import {
+  phoneFinishFallback,
+  phoneFinishPlan,
+  watchMayHaveSaved,
+  watchSaveWaitMs,
+  type WatchHandoff,
+} from './watchFinish';
 import { createWatchSaveLog } from './watchSave';
 import { buildOffWatchState } from './watchState';
 import { profileNameLabel } from '../i18n/defaultLabels';
@@ -226,6 +232,10 @@ export async function syncFinishedWorkout(
    *  the phone writes carries the energy (`noteWearSession` has stored the
    *  heart rate by then, connected to Health or not). */
   wearWasActive = false,
+  /** For a finish started on the phone: what the Watch said when it was told
+   *  to stop (`endWatchForPhoneFinish`). It decides who writes, in place of
+   *  `watchWasActive` and `watchAwaitsOutcome`. */
+  phoneHandoff?: Promise<WatchHandoff>,
 ): Promise<void> {
   // Health is the phone owner's only (#117): a client's workout must never
   // land in the owner's Health data or rings.
@@ -241,6 +251,7 @@ export async function syncFinishedWorkout(
       finishBeganAtMs,
       watchAwaitsOutcome,
       wearWasActive,
+      phoneHandoff,
     ),
   );
 }
@@ -254,6 +265,7 @@ async function finishSync(
   finishBeganAtMs: number,
   watchAwaitsOutcome: boolean,
   wearWasActive: boolean,
+  phoneHandoff: Promise<WatchHandoff> | undefined,
 ): Promise<void> {
   try {
     // Before anything else, and whether or not Health is connected: the
@@ -263,17 +275,32 @@ async function finishSync(
     // Begin listening for the Watch's save confirmation immediately, before any
     // await, so a fast confirmation can't slip past while we read prefs/metrics.
     const finishedAt = finishBeganAtMs;
-    // Not only a Watch this finish saw recording: an installed Watch app may
-    // have been, unseen, and will save its own copy (#167).
-    const watchMaySave = watchMayHaveSaved({
-      seenRecording: watchWasActive,
-      ios: Platform.OS === 'ios',
-      watchAppInstalled: Health.isWatchAppInstalled(),
-    });
     let watchSavePromise: Promise<boolean> = Promise.resolve(false);
-    if (watchMaySave) {
+    // Whether to look again later for a Watch recording beside an entry the
+    // phone writes below.
+    let recheck = false;
+    if (phoneHandoff) {
+      // Finished on the phone: the Watch has said, or been told, whether it
+      // saves (`endWatchForPhoneFinish`). Exactly one of the two writes, and
+      // nothing here depends on being able to read the Watch's workouts.
       ensureWatchSaveListener();
-      watchSavePromise = watchSaves.wait(finishedAt, watchSaveWaitMs(watchAwaitsOutcome));
+      watchSavePromise = phoneHandoff.then((handoff) => {
+        const plan = phoneFinishPlan(handoff);
+        recheck = plan.recheck;
+        return plan.waitMs == null ? false : watchSaves.wait(finishedAt, plan.waitMs);
+      });
+    } else {
+      // Not only a Watch this finish saw recording: an installed Watch app may
+      // have been, unseen, and will save its own copy (#167).
+      recheck = watchMayHaveSaved({
+        seenRecording: watchWasActive,
+        ios: Platform.OS === 'ios',
+        watchAppInstalled: Health.isWatchAppInstalled(),
+      });
+      if (recheck) {
+        ensureWatchSaveListener();
+        watchSavePromise = watchSaves.wait(finishedAt, watchSaveWaitMs(watchAwaitsOutcome));
+      }
     }
 
     const [connected, writePref, hrPref] = await Promise.all([
@@ -335,7 +362,7 @@ async function finishSync(
       // The phone wrote its own entry although the Watch was recording: the
       // recording is likely on its way over. Look again once it has had time
       // to arrive, and take the phone's copy back if it has (#167).
-      if (watchMaySave && entry?.writer === 'phone') {
+      if (recheck && entry?.writer === 'phone') {
         setTimeout(() => void removeWatchDuplicates({ force: true }), DUPLICATE_RECHECK_AFTER_FINISH_MS);
       }
       if (entry) {
@@ -689,6 +716,38 @@ export async function startWatchSession(): Promise<void> {
  */
 export function stopWatchSession(opts?: { discard?: boolean }): void {
   if (Health.isWatchAvailable()) Health.stopWatchWorkout(opts?.discard ?? false);
+}
+
+/**
+ * Ends the Watch session for a finish started on the phone, and settles which
+ * of the two writes the workout to Health, so that exactly one does (#167).
+ *
+ * A reachable Watch answers whether it is saving its recording; if it is, the
+ * phone leaves the entry to it. One that cannot answer now is queued a
+ * discard when the phone is going to write the entry itself, and a stop
+ * otherwise (Health not connected here, writing off or not allowed, or
+ * someone else's profile active), so its recording is the only entry.
+ *
+ * Call it where `stopWatchSession` was called, and hand the promise to
+ * `syncFinishedWorkout`. Never rejects.
+ */
+export function endWatchForPhoneFinish(): Promise<WatchHandoff> {
+  if (!Health.isWatchAvailable()) return Promise.resolve('none');
+  return (async () => {
+    let phoneWillWrite = false;
+    try {
+      if (isOwnerActive() && Health.isAvailable()) {
+        const [connected, writePref] = await Promise.all([
+          SecureStore.getItemAsync(HEALTH_KEYS.connected),
+          SecureStore.getItemAsync(HEALTH_KEYS.writeWorkouts),
+        ]);
+        phoneWillWrite = connected === '1' && prefOn(writePref) && Health.canWriteWorkouts();
+      }
+    } catch {
+      // Unreadable: the Watch keeps its recording, as it always did.
+    }
+    return Health.endWatchWorkout(phoneFinishFallback(phoneWillWrite));
+  })();
 }
 
 /**

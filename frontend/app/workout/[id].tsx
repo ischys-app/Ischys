@@ -78,6 +78,7 @@ import {
 import type { ExerciseOut } from '../../src/api/types';
 import { saveSummary } from '../../src/lib/summaryCache';
 import {
+  endWatchForPhoneFinish,
   ensureWatchSaveListener,
   onWatchAction,
   onWatchMetrics,
@@ -1339,7 +1340,12 @@ export default function ActiveWorkout() {
     void LiveActivity.end();
     // Also what tells a Watch waiting on this finish that it worked: it ends
     // its session and saves on this, exactly as when Finish is tapped here.
-    stopWatchSession();
+    //
+    // Finished here, on the phone, the Watch is also asked whether it is
+    // saving its recording, so that only one of the two writes the workout to
+    // Health (#167). Asked from the Watch, it has its own handshake.
+    const phoneHandoff = fromWatch ? undefined : endWatchForPhoneFinish();
+    if (fromWatch) stopWatchSession();
     forgetActiveWorkout();
     if (workoutId) clearRest(workoutId);
     // Mirror the session to Apple Health (best-effort; never blocks finishing).
@@ -1357,6 +1363,7 @@ export default function ActiveWorkout() {
         // A finish asked for from a Wear OS wrist had a watch in it, whether
         // or not a reading ever got through.
         wearRecordedRef.current || (fromWatch && Platform.OS === 'android'),
+        phoneHandoff,
       );
     }
     if (summary && workoutId) {

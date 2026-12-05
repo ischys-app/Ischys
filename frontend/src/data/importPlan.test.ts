@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { exerciseKey, planImport, workoutKey, type ImportCandidate } from './importPlan.ts';
+import { exerciseKey, indexExerciseNames, planImport, workoutKey, type ImportCandidate } from './importPlan.ts';
 import { parseWorkoutCsv, toWorkoutCsv } from './workoutCsv.ts';
 
 // Starts are given in minutes: a workout's identity is its name and the minute
@@ -174,4 +174,23 @@ test('the CSV export of a workout parses back to the same identity', () => {
   ]);
   const [parsed] = parseWorkoutCsv(csv).workouts;
   assert.equal(workoutKey(parsed.title, parsed.startedAt as number), workoutKey('Push', startedAt));
+});
+
+// --- matching a file's names to stored exercises --------------------------
+
+test('a stored name in another script matches whatever its case (SQLite lower() folds only ASCII)', () => {
+  const index = indexExerciseNames([
+    { id: 'ru', name: 'Жим лёжа' },
+    { id: 'el', name: 'Πιέσεις Ώμων' },
+  ]);
+  assert.equal(index.get(exerciseKey('ЖИМ ЛЁЖА')), 'ru');
+  assert.equal(index.get(exerciseKey('  πιέσεις ώμων ')), 'el');
+});
+
+test('two stored rows with one name: the first keeps the key', () => {
+  const index = indexExerciseNames([
+    { id: 'a', name: 'Bench Press' },
+    { id: 'b', name: 'bench press ' },
+  ]);
+  assert.equal(index.get('bench press'), 'a');
 });

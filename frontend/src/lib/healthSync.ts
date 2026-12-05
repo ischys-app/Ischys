@@ -416,12 +416,18 @@ async function finishSync(
         // not allowing it); it must not skip the heart-rate upload below. The
         // session's entry is written on the iPhone, so it is the phone's to
         // every #167 backstop, exactly like a plain write.
+        const topUp = calories?.topUp ?? { kcal: 0, estimated: false };
         const written = await phoneEntryWrite({
           phoneTotals: calories?.phoneTotals ?? null,
-          savePhoneSession: Health.savePhoneSession,
-          findWorkout: () => Health.findWorkout(startedAtMs, endedAtMs),
-          saveWorkout: () =>
-            Health.saveWorkout(startedAtMs, endedAtMs, energy.kcal, energy.estimated),
+          savePhoneSession: () => Health.savePhoneSession(topUp.kcal, topUp.estimated),
+          lookup: () => Health.lookupWorkout(startedAtMs, endedAtMs),
+          // After a session its own samples are already in Health: the entry
+          // then carries only the estimate's top-up, so energy is not doubled.
+          saveWorkout: (afterSession) =>
+            afterSession
+              ? Health.saveWorkout(startedAtMs, endedAtMs, topUp.kcal, topUp.estimated)
+              : Health.saveWorkout(startedAtMs, endedAtMs, energy.kcal, energy.estimated),
+          wait: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
         });
         sessionSettled = written.sessionSettled;
         found = written.found ?? found;
@@ -906,7 +912,7 @@ export const workoutCalories = createCalorieTracker({
   clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   phone: {
     start: (at) => Health.startPhoneSession(at),
-    stop: (end, topUp, estimated) => Health.stopPhoneSession(end, topUp, estimated),
+    stop: (end) => Health.stopPhoneSession(end),
     discard: () => Health.discardPhoneSession(),
   },
 });
@@ -924,6 +930,9 @@ let calorieFeedsOn = false;
  * a stop. Unreadable settings count as not connected (estimate only).
  */
 export async function beginWorkoutCalories(workoutId: string, startedAtMs: number): Promise<void> {
+  // At once, before any await: a finish or discard meanwhile then closes it,
+  // and the begin below starts nothing for a workout that is over.
+  workoutCalories.claim(workoutId);
   const watchLaunch = startWatchSession().catch(() => 'failed' as const);
   if (!calorieFeedsOn) {
     calorieFeedsOn = true;

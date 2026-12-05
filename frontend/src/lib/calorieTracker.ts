@@ -39,7 +39,8 @@ export type TrackerDeps = {
   clearTimer(handle: unknown): void;
   phone: {
     start(startedAtMs: number): Promise<PhoneSessionStart>;
-    stop(endedAtMs: number, topUpKcal: number, estimated: boolean): Promise<PhoneSessionTotals | null>;
+    /** Ends the activity and collection only; nothing reaches Health until a save. */
+    stop(endedAtMs: number): Promise<PhoneSessionTotals | null>;
     discard(): Promise<void>;
   };
 };
@@ -59,6 +60,10 @@ export type CalorieFinish = {
   reading: CalorieReading;
   /** The stopped phone session's totals; null when no session was running. */
   phoneTotals: Promise<PhoneSessionTotals | null> | null;
+  /** What the session's save adds when the reading is the estimate: the
+   *  estimate minus what the builder measured, flagged. Added at save, never at
+   *  stop, so a session that is discarded leaves no energy in Health. */
+  topUp: { kcal: number; estimated: boolean };
   source: CalorieSource;
 };
 
@@ -90,6 +95,11 @@ const isStarted = (r: PhoneSessionStart) => r === 'started' || r === 'recovered'
 
 export function createCalorieTracker(deps: TrackerDeps) {
   let state: State | null = null;
+  // A workout whose begin is still reading its settings (`claim`), and the
+  // workouts already ended or discarded, so a begin that lands late starts
+  // nothing for a workout that is over.
+  let claimed: string | null = null;
+  const closed = new Set<string>();
 
   const discardNative = () => {
     void deps.phone.discard().catch(() => {});
@@ -151,8 +161,13 @@ export function createCalorieTracker(deps: TrackerDeps) {
     (s.phone === 'running' || s.phone === 'starting') && !s.discardOnStart ? s.builderKcal : null;
 
   const discard = (): void => {
+    if (!state && claimed) {
+      closed.add(claimed);
+      claimed = null;
+    }
     const s = state;
     if (!s) return;
+    closed.add(s.workoutId);
     clearTimer(s);
     state = null;
     dropPhone(s);
@@ -181,8 +196,16 @@ export function createCalorieTracker(deps: TrackerDeps) {
   };
 
   return {
+    /** Marks `workoutId` as starting before its begin's settings are read. */
+    claim(workoutId: string): void {
+      if (state?.workoutId === workoutId || closed.has(workoutId)) return;
+      claimed = workoutId;
+    },
+
     begin(b: TrackerBegin): void {
       if (state?.workoutId === b.workoutId) return;
+      if (closed.has(b.workoutId)) return;
+      if (claimed === b.workoutId) claimed = null;
       if (state) discard();
       const s: State = {
         workoutId: b.workoutId,
@@ -221,7 +244,7 @@ export function createCalorieTracker(deps: TrackerDeps) {
     },
 
     workoutId(): string | null {
-      return state?.workoutId ?? null;
+      return state?.workoutId ?? claimed;
     },
 
     noteWatchMetrics(m: { bpm: number; cal: number }): void {
@@ -273,22 +296,37 @@ export function createCalorieTracker(deps: TrackerDeps) {
 
     end(endedAtMs: number): CalorieFinish {
       const s = state;
-      if (!s) return { reading: { kcal: null, estimated: false }, phoneTotals: null, source: 'none' };
+      const none: CalorieFinish = {
+        reading: { kcal: null, estimated: false },
+        phoneTotals: null,
+        topUp: { kcal: 0, estimated: false },
+        source: 'none',
+      };
+      if (!s) {
+        if (claimed) {
+          closed.add(claimed);
+          claimed = null;
+        }
+        return none;
+      }
+      closed.add(s.workoutId);
       const { reading } = read(s, endedAtMs);
       const source = sourceOf(s);
       clearTimer(s);
       state = null;
       let phoneTotals: Promise<PhoneSessionTotals | null> | null = null;
+      const topUp = {
+        kcal: reading.estimated && reading.kcal != null ? Math.max(0, reading.kcal - (s.builderKcal ?? 0)) : 0,
+        estimated: reading.estimated,
+      };
       if (s.phone === 'running') {
         s.phone = 'gone';
-        const topUp =
-          reading.estimated && reading.kcal != null ? Math.max(0, reading.kcal - (s.builderKcal ?? 0)) : 0;
-        phoneTotals = deps.phone.stop(endedAtMs, topUp, reading.estimated).catch(() => null);
+        phoneTotals = deps.phone.stop(endedAtMs).catch(() => null);
       } else if (s.phone === 'starting') {
         // Nothing measured yet: the plain save path writes; the session goes.
         s.discardOnStart = true;
       }
-      return { reading, phoneTotals, source };
+      return { reading, phoneTotals, topUp, source };
     },
 
     discard,

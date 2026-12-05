@@ -38,33 +38,49 @@ export function afterSessionSave(
 
 type Saved = { saved: boolean; uuid: string | null };
 
+/** Health's answer to "is there an entry over this window?": `failed` is "could not ask" (a locked phone), never "none". */
+export type EntryLookup<F> = { status: 'found'; found: F } | { status: 'none' } | { status: 'failed' };
+
+/** How long to wait between lookups Health could not answer, and how many to make. */
+export const LOOKUP_RETRY_MS = 30_000;
+export const LOOKUP_ATTEMPTS = 20;
+
 /**
  * The phone's write step at finish, reached only when the phone is the writer.
- * With a stopped session (totals in hand) it saves the session, then asks
- * Health before any fallback write; without one, the plain write as before.
+ * With a stopped session (totals in hand) it saves the session. When that
+ * gives no workout, it asks Health, and writes the fallback entry only on a
+ * definite "none": iOS 26.4+ can answer nil workout + nil error while locked
+ * and still save, and a locked phone cannot read Health either, so "could not
+ * ask" waits (timers wait with the app) and asks again; if Health never
+ * answers, nothing is written rather than risk a second entry (the workout's
+ * entry is then looked up later, healthEntry.ts `needsLookup`). Without a
+ * session, the plain write as before.
  *
+ * `saveWorkout(afterSession)`: true when a session ran, whose own samples are
+ * already in Health, so the caller writes only the estimate top-up with it.
  * `sessionSettled` is true once the session was saved (or tried to be); when
  * false the caller discards it. Never throws, and writes at most one entry.
  */
 export async function phoneEntryWrite<F extends { uuid: string; writer: 'phone' | 'watch' }>(d: {
   phoneTotals: Promise<unknown> | null;
   savePhoneSession: () => Promise<string | null>;
-  findWorkout: () => Promise<F | null>;
-  saveWorkout: () => Promise<Saved | null>;
+  lookup: () => Promise<EntryLookup<F>>;
+  saveWorkout: (afterSession: boolean) => Promise<Saved | null>;
+  wait: (ms: number) => Promise<void>;
 }): Promise<{ found: F | null; phoneSaved: Saved | null; sessionSettled: boolean }> {
-  const plain = () => d.saveWorkout().catch(() => null);
-  const totals = d.phoneTotals ? await d.phoneTotals.catch(() => null) : null;
-  if (totals == null) return { found: null, phoneSaved: await plain(), sessionSettled: false };
+  const plain = (afterSession: boolean) => d.saveWorkout(afterSession).catch(() => null);
+  if (!d.phoneTotals) return { found: null, phoneSaved: await plain(false), sessionSettled: false };
+  const totals = await d.phoneTotals.catch(() => null);
+  if (totals == null) return { found: null, phoneSaved: await plain(true), sessionSettled: false };
 
   const uuid = await d.savePhoneSession().catch(() => null);
-  const refound = uuid ? null : await d.findWorkout().catch(() => null);
-  const r = afterSessionSave(uuid, refound);
-  switch (r.kind) {
-    case 'session':
-      return { found: null, phoneSaved: { saved: true, uuid: r.uuid }, sessionSettled: true };
-    case 'found':
-      return { found: refound, phoneSaved: null, sessionSettled: true };
-    case 'write':
-      return { found: null, phoneSaved: await plain(), sessionSettled: true };
+  if (uuid) return { found: null, phoneSaved: { saved: true, uuid }, sessionSettled: true };
+  for (let attempt = 0; attempt < LOOKUP_ATTEMPTS; attempt++) {
+    if (attempt > 0) await d.wait(LOOKUP_RETRY_MS);
+    const look: EntryLookup<F> = await d.lookup().catch(() => ({ status: 'failed' }) as const);
+    if (look.status === 'failed') continue;
+    if (look.status === 'found') return { found: look.found, phoneSaved: null, sessionSettled: true };
+    return { found: null, phoneSaved: await plain(true), sessionSettled: true };
   }
+  return { found: null, phoneSaved: null, sessionSettled: true };
 }

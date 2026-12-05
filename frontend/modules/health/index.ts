@@ -7,6 +7,7 @@ import type {
   PhoneSessionTotals,
 } from '../../src/lib/calorieTracker';
 import type { OwnRemovalStatus } from '../../src/lib/lateWatchSave';
+import type { EntryLookup } from '../../src/lib/phoneSessionFinish';
 import type { WatchHandoff } from '../../src/lib/watchFinish';
 
 /** Aggregates over a workout's window. A field is null when no Watch recorded it. */
@@ -78,6 +79,7 @@ type HealthNativeModule = {
   ): Promise<string | boolean | null>;
   hasWorkout(startedAt: number, endedAt: number): Promise<boolean>;
   findWorkout?(startedAt: number, endedAt: number): Promise<Record<string, unknown> | null>;
+  lookupWorkout?(startedAt: number, endedAt: number): Promise<Record<string, unknown>>;
   canWriteWorkouts?(): boolean;
   replaceWorkout?(uuid: string, startedAt: number, endedAt: number): Promise<Record<string, unknown>>;
   removeIfWatchRecorded?(uuid: string, excluding: string[]): Promise<Record<string, unknown>>;
@@ -93,8 +95,8 @@ type HealthNativeModule = {
   launchWatchWorkout?(): Promise<boolean>;
   phoneSessionSupported?(): boolean;
   startPhoneSession?(startedAtMs: number): Promise<string>;
-  stopPhoneSession?(endedAtMs: number, topUpKcal: number, estimated: boolean): Promise<Record<string, unknown> | null>;
-  savePhoneSession?(): Promise<string | null>;
+  stopPhoneSession?(endedAtMs: number): Promise<Record<string, unknown> | null>;
+  savePhoneSession?(topUpKcal: number, estimated: boolean): Promise<string | null>;
   discardPhoneSession?(): Promise<void>;
   stopWatchWorkout(discard: boolean): void;
   endWatchWorkout?(fallbackDiscard: boolean): Promise<string>;
@@ -245,19 +247,48 @@ export const findWorkout = async (
 ): Promise<FoundWorkout | null> => {
   if (!native || typeof native.findWorkout !== 'function') return null;
   try {
-    const found = await native.findWorkout(startedAt, endedAt);
-    if (!found || typeof found.uuid !== 'string') return null;
-    if (found.writer !== 'phone' && found.writer !== 'watch') return null;
-    return {
-      uuid: found.uuid,
-      startedAt: Number(found.startedAt),
-      endedAt: Number(found.endedAt),
-      energyKcal: Number(found.energyKcal) || 0,
-      writer: found.writer,
-      bundleId: typeof found.bundleId === 'string' ? found.bundleId : '',
-    };
+    return toFoundWorkout(await native.findWorkout(startedAt, endedAt));
   } catch {
     return null;
+  }
+};
+
+const toFoundWorkout = (found: Record<string, unknown> | null | undefined): FoundWorkout | null => {
+  if (!found || typeof found.uuid !== 'string') return null;
+  if (found.writer !== 'phone' && found.writer !== 'watch') return null;
+  return {
+    uuid: found.uuid,
+    startedAt: Number(found.startedAt),
+    endedAt: Number(found.endedAt),
+    energyKcal: Number(found.energyKcal) || 0,
+    writer: found.writer,
+    bundleId: typeof found.bundleId === 'string' ? found.bundleId : '',
+  };
+};
+
+/**
+ * `findWorkout`, telling "none" from "could not ask" (`failed`: HealthKit
+ * refuses queries while the phone is locked). For the one place where reading
+ * an error as "none" could write a second entry: after a phone session's save
+ * gave no workout (phoneSessionFinish.ts). An older native module answers as
+ * `findWorkout` does.
+ */
+export const lookupWorkout = async (
+  startedAt: number,
+  endedAt: number,
+): Promise<EntryLookup<FoundWorkout>> => {
+  if (!native) return { status: 'failed' };
+  try {
+    if (typeof native.lookupWorkout !== 'function') {
+      const found = await findWorkout(startedAt, endedAt);
+      return found ? { status: 'found', found } : { status: 'none' };
+    }
+    const r = await native.lookupWorkout(startedAt, endedAt);
+    if (r?.status === 'none') return { status: 'none' };
+    const found = r?.status === 'found' ? toFoundWorkout(r) : null;
+    return found ? { status: 'found', found } : { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
   }
 };
 
@@ -519,6 +550,15 @@ const PHONE_SESSION_STARTS: readonly PhoneSessionStart[] = ['started', 'recovere
 
 const finiteOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+// The session calls run one at a time, in the order made: a discard of one
+// workout's session and the start of the next must not interleave natively.
+let phoneSessionTurn: Promise<unknown> = Promise.resolve();
+const inPhoneSessionTurn = <T>(job: () => Promise<T>): Promise<T> => {
+  const run = phoneSessionTurn.then(job, job);
+  phoneSessionTurn = run.catch(() => {});
+  return run;
+};
+
 /**
  * Whether this iPhone can run its own workout session for calories and live
  * heart rate (iOS 26+). False off iOS and on an older native module.
@@ -534,9 +574,10 @@ export const phoneSessionSupported = (): boolean => {
 
 /** Starts the iPhone's own workout session (see lib/calorieTracker.ts). Never rejects. */
 export const startPhoneSession = async (startedAtMs: number): Promise<PhoneSessionStart> => {
-  if (!native || typeof native.startPhoneSession !== 'function') return 'unsupported';
+  const start = native?.startPhoneSession;
+  if (!native || typeof start !== 'function') return 'unsupported';
   try {
-    const r = await native.startPhoneSession(startedAtMs);
+    const r = await inPhoneSessionTurn(() => start.call(native, startedAtMs));
     return (PHONE_SESSION_STARTS as readonly string[]).includes(r) ? (r as PhoneSessionStart) : 'failed';
   } catch {
     return 'failed';
@@ -544,17 +585,14 @@ export const startPhoneSession = async (startedAtMs: number): Promise<PhoneSessi
 };
 
 /**
- * Stops the session at `endedAtMs`, adding `topUpKcal` of flagged estimate
- * energy, and resolves its totals; null when none was running. Never rejects.
+ * Stops the session at `endedAtMs` (activity and collection; nothing more is
+ * written) and resolves its totals; null when none was running. Never rejects.
  */
-export const stopPhoneSession = async (
-  endedAtMs: number,
-  topUpKcal: number,
-  estimated: boolean,
-): Promise<PhoneSessionTotals | null> => {
-  if (!native || typeof native.stopPhoneSession !== 'function') return null;
+export const stopPhoneSession = async (endedAtMs: number): Promise<PhoneSessionTotals | null> => {
+  const stop = native?.stopPhoneSession;
+  if (!native || typeof stop !== 'function') return null;
   try {
-    const t = await native.stopPhoneSession(endedAtMs, Math.max(0, topUpKcal || 0), estimated);
+    const t = await inPhoneSessionTurn(() => stop.call(native, endedAtMs));
     if (!t) return null;
     return {
       kcal: Math.max(0, finiteOrNull(t.kcal) ?? 0),
@@ -568,14 +606,19 @@ export const stopPhoneSession = async (
 };
 
 /**
- * Saves the stopped session's workout to Health; its UUID, or null when
- * nothing was saved (finishWorkout's nil workout + nil error included: the
- * caller looks in Health before writing its own). Never rejects.
+ * Saves the stopped session's workout to Health, first adding `topUpKcal` of
+ * estimate energy flagged `ischys_estimated` (and the flag on the workout when
+ * `estimated`); its UUID, or null when nothing was saved (finishWorkout's nil
+ * workout + nil error included: the caller looks in Health before writing its
+ * own). Never rejects.
  */
-export const savePhoneSession = async (): Promise<string | null> => {
-  if (!native || typeof native.savePhoneSession !== 'function') return null;
+export const savePhoneSession = async (topUpKcal: number, estimated: boolean): Promise<string | null> => {
+  const save = native?.savePhoneSession;
+  if (!native || typeof save !== 'function') return null;
   try {
-    const uuid = await native.savePhoneSession();
+    const uuid = await inPhoneSessionTurn(() =>
+      save.call(native, Math.max(0, Number.isFinite(topUpKcal) ? topUpKcal : 0), estimated),
+    );
     return typeof uuid === 'string' && uuid.length > 0 ? uuid : null;
   } catch {
     return null;
@@ -584,9 +627,10 @@ export const savePhoneSession = async (): Promise<string | null> => {
 
 /** Throws the session away, and any orphan left by an earlier launch. Never rejects. */
 export const discardPhoneSession = async (): Promise<void> => {
-  if (!native || typeof native.discardPhoneSession !== 'function') return;
+  const discard = native?.discardPhoneSession;
+  if (!native || typeof discard !== 'function') return;
   try {
-    await native.discardPhoneSession();
+    await inPhoneSessionTurn(() => discard.call(native));
   } catch {
     // Nothing to do: a session that could not be discarded was never saved.
   }

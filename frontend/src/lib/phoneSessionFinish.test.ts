@@ -2,7 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { afterSessionSave, phoneEntryWrite, sessionDisposition } from './phoneSessionFinish.ts';
+import {
+  afterSessionSave,
+  LOOKUP_ATTEMPTS,
+  LOOKUP_RETRY_MS,
+  phoneEntryWrite,
+  sessionDisposition,
+} from './phoneSessionFinish.ts';
 
 test('the session saves only when the phone is the writer', () => {
   assert.equal(sessionDisposition({ phoneWrites: true }), 'save');
@@ -17,23 +23,31 @@ test('nil/nil from finishWorkout but Health now has an entry: that is the entry,
 test('nothing saved and nothing found: fall back to the plain write', () =>
   assert.deepEqual(afterSessionSave(null, null), { kind: 'write' }));
 
-function fakes(o: { totals?: unknown; sessionUuid?: string | null; found?: { uuid: string; writer: 'phone' | 'watch' } | null }) {
+type Look = { status: 'found'; found: { uuid: string; writer: 'phone' | 'watch' } } | { status: 'none' } | { status: 'failed' };
+
+function fakes(o: { totals?: unknown; sessionUuid?: string | null; looks?: Look[] }) {
   const calls: string[] = [];
+  const looks = [...(o.looks ?? [])];
+  const waits: number[] = [];
   return {
     calls,
+    waits,
     deps: {
       phoneTotals: o.totals === undefined ? null : Promise.resolve(o.totals),
       savePhoneSession: async () => {
         calls.push('savePhoneSession');
         return o.sessionUuid ?? null;
       },
-      findWorkout: async () => {
-        calls.push('findWorkout');
-        return o.found ?? null;
+      lookup: async (): Promise<Look> => {
+        calls.push('lookup');
+        return looks.shift() ?? { status: 'failed' };
       },
-      saveWorkout: async () => {
-        calls.push('saveWorkout');
+      saveWorkout: async (afterSession: boolean) => {
+        calls.push(afterSession ? 'saveWorkout(afterSession)' : 'saveWorkout');
         return { saved: true, uuid: 'PLAIN' };
+      },
+      wait: async (ms: number) => {
+        waits.push(ms);
       },
     },
   };
@@ -54,48 +68,48 @@ test('a phone session that saves is the one entry: no plain write, no lookup', a
 });
 
 test('session save gave nothing but Health has the entry (iOS 26.4 nil/nil): found, no second write', async () => {
-  const f = fakes({ totals: { kcal: 10 }, sessionUuid: null, found: { uuid: 'U2', writer: 'phone' } });
+  const f = fakes({ totals: { kcal: 10 }, sessionUuid: null, looks: [{ status: 'found', found: { uuid: 'U2', writer: 'phone' } }] });
   const r = await phoneEntryWrite(f.deps);
-  assert.deepEqual(f.calls, ['savePhoneSession', 'findWorkout']);
+  assert.deepEqual(f.calls, ['savePhoneSession', 'lookup']);
   assert.deepEqual(r, { found: { uuid: 'U2', writer: 'phone' }, phoneSaved: null, sessionSettled: true });
 });
 
-test('session save gave nothing and Health has nothing: exactly one plain write', async () => {
-  const f = fakes({ totals: { kcal: 10 }, sessionUuid: null, found: null });
+test('session save gave nothing and Health answers it has nothing: exactly one fallback write', async () => {
+  const f = fakes({ totals: { kcal: 10 }, sessionUuid: null, looks: [{ status: 'none' }] });
   const r = await phoneEntryWrite(f.deps);
-  assert.deepEqual(f.calls, ['savePhoneSession', 'findWorkout', 'saveWorkout']);
+  assert.deepEqual(f.calls, ['savePhoneSession', 'lookup', 'saveWorkout(afterSession)']);
   assert.deepEqual(r, { found: null, phoneSaved: { saved: true, uuid: 'PLAIN' }, sessionSettled: true });
+});
+
+test('Health cannot answer (locked): no write until it can; then it decides', async () => {
+  const f = fakes({
+    totals: { kcal: 10 },
+    sessionUuid: null,
+    looks: [{ status: 'failed' }, { status: 'failed' }, { status: 'found', found: { uuid: 'U4', writer: 'phone' } }],
+  });
+  const r = await phoneEntryWrite(f.deps);
+  assert.deepEqual(f.calls, ['savePhoneSession', 'lookup', 'lookup', 'lookup']);
+  assert.deepEqual(f.waits, [LOOKUP_RETRY_MS, LOOKUP_RETRY_MS]);
+  assert.deepEqual(r.found, { uuid: 'U4', writer: 'phone' });
+  assert.equal(r.phoneSaved, null);
+});
+
+test('Health never answers: no write at all rather than a possible second entry', async () => {
+  const f = fakes({ totals: { kcal: 10 }, sessionUuid: null, looks: [] });
+  const r = await phoneEntryWrite(f.deps);
+  assert.equal(f.calls.filter((c) => c === 'lookup').length, LOOKUP_ATTEMPTS);
+  assert.ok(!f.calls.some((c) => c.startsWith('saveWorkout')));
+  assert.deepEqual(r, { found: null, phoneSaved: null, sessionSettled: true });
 });
 
 test('a session whose stop gave no totals is not saved (left to the discard); the plain write stands in', async () => {
   const f = fakes({ totals: null });
   const r = await phoneEntryWrite(f.deps);
-  assert.deepEqual(f.calls, ['saveWorkout']);
+  assert.deepEqual(f.calls, ['saveWorkout(afterSession)']);
   assert.equal(r.sessionSettled, false);
 });
 
-test('a failing save or lookup never throws and never writes twice', async () => {
-  const calls: string[] = [];
-  const r = await phoneEntryWrite({
-    phoneTotals: Promise.reject(new Error('x')),
-    savePhoneSession: async () => {
-      calls.push('savePhoneSession');
-      throw new Error('y');
-    },
-    findWorkout: async () => {
-      calls.push('findWorkout');
-      throw new Error('z');
-    },
-    saveWorkout: async () => {
-      calls.push('saveWorkout');
-      throw new Error('w');
-    },
-  });
-  assert.deepEqual(calls, ['saveWorkout']);
-  assert.deepEqual(r, { found: null, phoneSaved: null, sessionSettled: false });
-});
-
-test('a session save that throws still looks in Health before the one fallback write', async () => {
+test('a failing save, lookup or write never throws and never writes twice', async () => {
   const calls: string[] = [];
   const r = await phoneEntryWrite({
     phoneTotals: Promise.resolve({ kcal: 1 }),
@@ -103,15 +117,16 @@ test('a session save that throws still looks in Health before the one fallback w
       calls.push('savePhoneSession');
       throw new Error('y');
     },
-    findWorkout: async () => {
-      calls.push('findWorkout');
-      return { uuid: 'U3', writer: 'phone' as const };
+    lookup: async () => {
+      calls.push('lookup');
+      throw new Error('z');
     },
     saveWorkout: async () => {
       calls.push('saveWorkout');
-      return { saved: true, uuid: 'PLAIN' };
+      throw new Error('w');
     },
+    wait: async () => {},
   });
-  assert.deepEqual(calls, ['savePhoneSession', 'findWorkout']);
-  assert.deepEqual(r.found, { uuid: 'U3', writer: 'phone' });
+  assert.ok(!calls.includes('saveWorkout'), 'a lookup that throws is "could not ask", not "none"');
+  assert.deepEqual(r, { found: null, phoneSaved: null, sessionSettled: true });
 });

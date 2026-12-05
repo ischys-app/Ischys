@@ -34,7 +34,7 @@ function harness(opts: { autoStart?: PhoneSessionStart } = { autoStart: 'started
   const timers: { fn: () => void; ms: number; cleared: boolean }[] = [];
   const calls = {
     start: [] as number[],
-    stop: [] as [number, number, boolean][],
+    stop: [] as number[],
     discard: 0,
   };
   let startD = deferred<PhoneSessionStart>();
@@ -55,8 +55,8 @@ function harness(opts: { autoStart?: PhoneSessionStart } = { autoStart: 'started
         if (opts.autoStart) return Promise.resolve(opts.autoStart);
         return startD.promise;
       },
-      stop: async (end, topUp, est) => {
-        calls.stop.push([end, topUp, est]);
+      stop: async (end) => {
+        calls.stop.push(end);
         return totals;
       },
       discard: async () => {
@@ -243,7 +243,7 @@ test('no bodyweight and no session: no number at all', async () => {
   assert.deepEqual(h.tracker.current(), { kcal: null, estimated: false, bpm: null });
 });
 
-test('end(): estimated with a running session → stop(end, estimate − builder, true); measured → stop(end, 0, false)', async () => {
+test('end(): stops a running session; the estimate top-up (estimate − builder) is handed to the save, not written at stop', async () => {
   const h = harness();
   h.tracker.begin(begin());
   await flush();
@@ -253,7 +253,8 @@ test('end(): estimated with a running session → stop(end, estimate − builder
   const f = h.tracker.end(end);
   assert.deepEqual(f.reading, { kcal: 100, estimated: true });
   assert.equal(f.source, 'phoneSession');
-  assert.deepEqual(h.calls.stop, [[end, 70, true]]);
+  assert.deepEqual(h.calls.stop, [end]);
+  assert.deepEqual(f.topUp, { kcal: 70, estimated: true });
   assert.deepEqual(await f.phoneTotals, { kcal: 31.5, avgHr: 120, maxHr: 150, lastHrAtMs: null });
 
   const m = harness();
@@ -263,7 +264,35 @@ test('end(): estimated with a running session → stop(end, estimate − builder
   m.tracker.notePhoneMetrics({ kcal: 60, bpm: 128, hrAtMs: end });
   const g = m.tracker.end(end);
   assert.deepEqual(g.reading, { kcal: 60, estimated: false });
-  assert.deepEqual(m.calls.stop, [[end, 0, false]]);
+  assert.deepEqual(m.calls.stop, [end]);
+  assert.deepEqual(g.topUp, { kcal: 0, estimated: false });
+});
+
+test('a begin that lands after its workout already ended or was discarded does nothing', async () => {
+  for (const close of ['end', 'discard'] as const) {
+    const h = harness();
+    h.tracker.claim('w1');
+    assert.equal(h.tracker.workoutId(), 'w1', 'claimed while its settings are read');
+    if (close === 'end') {
+      const f = h.tracker.end(T0 + 1_000);
+      assert.equal(f.phoneTotals, null);
+      assert.deepEqual(f.reading, { kcal: null, estimated: false });
+    } else h.tracker.discard();
+    assert.equal(h.tracker.workoutId(), null);
+    h.tracker.begin(begin());
+    await flush();
+    assert.equal(h.tracker.workoutId(), null);
+    assert.equal(h.calls.start.length, 0, 'no session for a workout that is over');
+  }
+});
+
+test('a claim is taken over by its begin', async () => {
+  const h = harness();
+  h.tracker.claim('w1');
+  h.tracker.begin(begin());
+  await flush();
+  assert.equal(h.calls.start.length, 1);
+  assert.equal(h.tracker.workoutId(), 'w1');
 });
 
 test('end() while the session is still starting: no totals, discarded once it starts', async () => {

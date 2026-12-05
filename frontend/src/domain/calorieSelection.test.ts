@@ -67,3 +67,9 @@ test('storedCalories: a Watch total replaces anything; a measured phone reading 
   assert.equal(storedCalories({ finish: { kcal: 100, estimated: true }, watchKcal: null, phoneFinalKcal: 20 }), null);
   assert.equal(storedCalories({ finish: null, watchKcal: 0, phoneFinalKcal: null }), null);
 });
+
+test('Android: no Wear energy → the estimate is what Health Connect gets', () => {
+  // On Android the measured energy is the Wear session's only (never other
+  // apps' Health Connect energy), so with none the estimate is written.
+  assert.deepEqual(healthEnergy(null, { kcal: 180, estimated: true }), { kcal: 180, estimated: true });
+});

@@ -167,7 +167,10 @@ export function createCalorieTracker(deps: TrackerDeps) {
     if (state !== s) return;
     const src = sourceOf(s);
     if (src !== 'awaitWatch') clearTimer(s);
-    if (src === 'phoneSession' && s.phone === 'idle') startPhone(s);
+    // A previous workout's stopped session still waiting for its save holds
+    // the one native slot (a start would drop it): wait for `settled`, on the
+    // estimate meanwhile.
+    if (src === 'phoneSession' && s.phone === 'idle' && inHand.size === 0) startPhone(s);
     if (src === 'watch') dropPhone(s);
   };
 
@@ -376,6 +379,7 @@ export function createCalorieTracker(deps: TrackerDeps) {
     /** The finish's stopped session was saved or discarded. */
     settled(f: CalorieFinish): void {
       inHand.delete(f);
+      if (state && inHand.size === 0) evaluate(state);
     },
   };
 }

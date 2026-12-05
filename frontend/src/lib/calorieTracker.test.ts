@@ -449,3 +449,35 @@ test('discardFor while the session is starting: discarded once the start resolve
   await flush();
   assert.equal(h.calls.discard, 1);
 });
+
+test('back-to-back: the next workout starts its phone session only once the previous stopped one is settled', async () => {
+  // Natively there is one session slot: starting the next workout's session
+  // while the previous one waits for its save would throw that recording away.
+  const h = harness();
+  h.tracker.begin(begin());
+  await flush();
+  const f = h.tracker.finishFor('w1', T0 + 60_000);
+  assert.ok(f?.phoneTotals);
+  h.tracker.begin(begin({ workoutId: 'w2', startedAtMs: T0 + 90_000 }));
+  await flush();
+  assert.deepEqual(h.calls.start, [T0], 'no start while w1 is in hand');
+  assert.equal(h.tracker.current().estimated, true, 'the estimate meanwhile');
+  h.tracker.settled(f!);
+  await flush();
+  assert.deepEqual(h.calls.start, [T0, T0 + 90_000], 'w2 starts once w1 is settled');
+  assert.equal(h.calls.discard, 0);
+});
+
+test('back-to-back: a next workout that ended before the previous settled never starts a session', async () => {
+  const h = harness();
+  h.tracker.begin(begin());
+  await flush();
+  const f = h.tracker.finishFor('w1', T0 + 60_000);
+  h.tracker.begin(begin({ workoutId: 'w2', startedAtMs: T0 + 90_000 }));
+  await flush();
+  const f2 = h.tracker.finishFor('w2', T0 + 120_000);
+  assert.equal(f2?.phoneTotals ?? null, null);
+  h.tracker.settled(f!);
+  await flush();
+  assert.deepEqual(h.calls.start, [T0]);
+});

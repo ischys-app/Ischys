@@ -12,7 +12,8 @@ import * as schema from '../db/schema';
 import type { ImportedSession, ImportResult, SetType } from '../api/types';
 import { countWorkingSets, workoutVolume, type SetLike } from '../domain/stats';
 import { LOCAL_USER_ID, newId, nowMs } from './ids';
-import { backupWorkouts, readJsonSet, toBackupJson, type JsonSet } from './backupJson';
+import { backupFavourites, backupWorkouts, readJsonSet, toBackupJson, type JsonSet } from './backupJson';
+import { listFavoriteNames } from './favoritesRepo';
 import { toWorkoutCsv, parseWorkoutCsv, type ExportWorkout } from './workoutCsv';
 import type { Unit } from '../domain/units';
 import { equipmentFromNameSuffix } from '../domain/exerciseNaming';
@@ -70,8 +71,8 @@ async function gatherCompleted(exec: Executor): Promise<FullWorkout[]> {
 
 /**
  * The profile's completed workouts as a CSV or JSON file's text. `exec` is the
- * profile's connection (the current one by default); the JSON names the
- * profile (P11), which import ignores.
+ * profile's connection (the current one by default), so the JSON carries
+ * that profile's favourites; the JSON names the profile (P11), which import ignores.
  */
 export async function exportData(
   format: 'json' | 'csv',
@@ -80,7 +81,7 @@ export async function exportData(
 ): Promise<string> {
   const workouts = await gatherCompleted(exec);
   if (format === 'csv') return toWorkoutCsv(workouts);
-  return toBackupJson(workouts, profile);
+  return toBackupJson(workouts, profile, await listFavoriteNames(exec));
 }
 
 /** The stored exercise a file's name refers to, or null when there is none. */
@@ -384,11 +385,17 @@ type JsonWorkout = {
  * setting, or exported while its own history was half flagged would carry
  * stars the surrounding log contradicts. The file never restored `pr_count`
  * either, so a trusted flag had no count beside it.
+ *
+ * Favourites are restored by stored name onto exercises that exist once the
+ * workouts are in; a name with no exercise here (a custom exercise that has
+ * no history in the backup) is skipped.
  */
 async function importJsonBackup(text: string): Promise<ImportResult> {
   let workoutsIn: JsonWorkout[];
+  let favNames: string[];
   try {
     workoutsIn = (backupWorkouts(text) ?? []) as JsonWorkout[];
+    favNames = backupFavourites(text);
   } catch {
     throw new Error(t('import.invalidJson'));
   }
@@ -514,6 +521,15 @@ async function importJsonBackup(text: string): Promise<ImportResult> {
           exercise_count: exercisesInWorkout,
         });
       }
+    }
+
+    for (const favName of favNames) {
+      const id = await findExercise(favName, cache, tx);
+      if (!id) continue;
+      await tx
+        .insert(schema.favoriteExercises)
+        .values({ exerciseId: id, createdAt: nowMs() })
+        .onConflictDoNothing();
     }
 
     await rederiveRecords(standing, tx);

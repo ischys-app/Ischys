@@ -53,6 +53,23 @@ export function backupWorkouts(text: string): unknown[] | null {
   return Array.isArray(workouts) ? workouts : null;
 }
 
+/**
+ * The favourite exercises' names in a JSON backup: trimmed, non-empty, unique.
+ * `[]` when the key is missing or malformed; throws only on non-JSON, like
+ * `backupWorkouts`.
+ */
+export function backupFavourites(text: string): string[] {
+  const data: unknown = JSON.parse(text);
+  if (data === null || typeof data !== 'object') return [];
+  const names = (data as { favourite_exercises?: unknown }).favourite_exercises;
+  if (!Array.isArray(names)) return [];
+  const out = new Set<string>();
+  for (const n of names) {
+    if (typeof n === 'string' && n.trim()) out.add(n.trim());
+  }
+  return [...out];
+}
+
 /** A completed workout as the exporter reads it: stored names, stored values. */
 export type BackupWorkout = {
   id: string;
@@ -76,9 +93,18 @@ export type BackupWorkout = {
  * The JSON backup's text. Names go out exactly as stored — never a display
  * label — so a backup reads the same whatever language the phone is in.
  */
-export function toBackupJson(workouts: BackupWorkout[], profile: { name: string; initials: string }): string {
+/**
+ * `favourites` are the starred exercises' stored names. The key is written only
+ * when there are some, so a backup without favourites stays as it always was.
+ */
+export function toBackupJson(
+  workouts: BackupWorkout[],
+  profile: { name: string; initials: string },
+  favourites: readonly string[] = [],
+): string {
   return JSON.stringify({
     profile: { name: profile.name, initials: profile.initials },
+    ...(favourites.length ? { favourite_exercises: [...favourites] } : {}),
     workouts: workouts.map((w) => ({
       id: w.id, name: w.name,
       started_at: new Date(w.startedAt).toISOString(),

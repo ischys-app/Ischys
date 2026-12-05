@@ -254,7 +254,7 @@ export async function syncFinishedWorkout(
    *  to stop (`endWatchForPhoneFinish`). It decides who writes, in place of
    *  `watchWasActive` and `watchAwaitsOutcome`. */
   phoneHandoff?: Promise<WatchHandoff>,
-  /** What `workoutCalories.end()` gave for this workout, when it was tracked:
+  /** What `endWorkoutCalories` gave for this workout, when it was tracked:
    *  the finish reading and the stopped phone session's totals. The session
    *  is saved only where the phone writes the entry, and discarded on every
    *  other path, so it never makes a second entry. */
@@ -264,7 +264,7 @@ export async function syncFinishedWorkout(
   // land in the owner's Health data or rings.
   if (!isOwnerActive()) {
     // There is no session for another profile, but one must never outlive this.
-    if (calories?.phoneTotals) void calories.phoneTotals.then(() => Health.discardPhoneSession());
+    dropWorkoutCalories(calories);
     return;
   }
   // Counted as running until it ends, so a switch to someone else's profile
@@ -477,9 +477,8 @@ async function finishSync(
   } catch {
     // A Health failure must not break finishing a workout.
   } finally {
-    if (calories?.phoneTotals && !sessionSettled) {
-      void calories.phoneTotals.then(() => Health.discardPhoneSession());
-    }
+    if (calories && !sessionSettled) dropWorkoutCalories(calories);
+    else if (calories) workoutCalories.settled(calories);
   }
 }
 
@@ -918,6 +917,34 @@ export const workoutCalories = createCalorieTracker({
 });
 
 let calorieFeedsOn = false;
+
+/**
+ * Ends the calorie tracking of `workoutId` at its finish (once its write has
+ * succeeded). Undefined when the tracker did not hold it (a relaunch): any
+ * orphan phone session is then discarded, so the plain write stays the
+ * phone's only writer. A returned finish MUST go to `syncFinishedWorkout`
+ * (which saves or discards its stopped session) or to `dropWorkoutCalories`.
+ */
+export function endWorkoutCalories(workoutId: string, endedAtMs: number): CalorieFinish | undefined {
+  return workoutCalories.finishFor(workoutId, endedAtMs);
+}
+
+/** A discarded workout: its phone session, and any orphan, is thrown away. */
+export function discardWorkoutCalories(workoutId: string): void {
+  workoutCalories.discardFor(workoutId);
+}
+
+/** Discards a finish's stopped phone session that will not be saved. */
+export function dropWorkoutCalories(calories: CalorieFinish | undefined): void {
+  if (!calories) return;
+  if (!calories.phoneTotals) {
+    workoutCalories.settled(calories);
+    return;
+  }
+  void calories.phoneTotals
+    .then(() => Health.discardPhoneSession())
+    .finally(() => workoutCalories.settled(calories));
+}
 
 /**
  * Starts tracking a workout's calories, and launches the Watch's session (in

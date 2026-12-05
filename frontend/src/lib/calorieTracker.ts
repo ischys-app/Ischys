@@ -100,10 +100,24 @@ export function createCalorieTracker(deps: TrackerDeps) {
   // nothing for a workout that is over.
   let claimed: string | null = null;
   const closed = new Set<string>();
+  // Stopped sessions handed to a finish (`finishFor`) and not yet saved or
+  // discarded (`settled`). Natively there is one session slot: a sweep while
+  // one waits for its save would throw that workout's recording away.
+  const inHand = new Set<CalorieFinish>();
 
   const discardNative = () => {
     void deps.phone.discard().catch(() => {});
   };
+
+  /** Ends any native session this tracker is not handing over: an orphan a
+   *  relaunch left, or one a claim never reached. Never while a stopped
+   *  session waits for its save. */
+  const sweep = () => {
+    if (inHand.size === 0) discardNative();
+  };
+
+  /** The workout this tracker holds (begun or claimed), else null. */
+  const held = (): string | null => state?.workoutId ?? claimed;
 
   const clearTimer = (s: State) => {
     if (s.timer != null) {
@@ -193,6 +207,41 @@ export function createCalorieTracker(deps: TrackerDeps) {
       lastHrAtMs: s.phone === 'gone' ? null : s.lastHrAtMs,
     });
     return { reading: r.reading, selection: r.state };
+  };
+
+  const end = (endedAtMs: number): CalorieFinish => {
+    const s = state;
+    const none: CalorieFinish = {
+      reading: { kcal: null, estimated: false },
+      phoneTotals: null,
+      topUp: { kcal: 0, estimated: false },
+      source: 'none',
+    };
+    if (!s) {
+      if (claimed) {
+        closed.add(claimed);
+        claimed = null;
+      }
+      return none;
+    }
+    closed.add(s.workoutId);
+    const { reading } = read(s, endedAtMs);
+    const source = sourceOf(s);
+    clearTimer(s);
+    state = null;
+    let phoneTotals: Promise<PhoneSessionTotals | null> | null = null;
+    const topUp = {
+      kcal: reading.estimated && reading.kcal != null ? Math.max(0, reading.kcal - (s.builderKcal ?? 0)) : 0,
+      estimated: reading.estimated,
+    };
+    if (s.phone === 'running') {
+      s.phone = 'gone';
+      phoneTotals = deps.phone.stop(endedAtMs).catch(() => null);
+    } else if (s.phone === 'starting') {
+      // Nothing measured yet: the plain save path writes; the session goes.
+      s.discardOnStart = true;
+    }
+    return { reading, phoneTotals, topUp, source };
   };
 
   return {
@@ -294,41 +343,39 @@ export function createCalorieTracker(deps: TrackerDeps) {
       return read(s, endedAtMs).reading;
     },
 
-    end(endedAtMs: number): CalorieFinish {
-      const s = state;
-      const none: CalorieFinish = {
-        reading: { kcal: null, estimated: false },
-        phoneTotals: null,
-        topUp: { kcal: 0, estimated: false },
-        source: 'none',
-      };
-      if (!s) {
-        if (claimed) {
-          closed.add(claimed);
-          claimed = null;
-        }
-        return none;
-      }
-      closed.add(s.workoutId);
-      const { reading } = read(s, endedAtMs);
-      const source = sourceOf(s);
-      clearTimer(s);
-      state = null;
-      let phoneTotals: Promise<PhoneSessionTotals | null> | null = null;
-      const topUp = {
-        kcal: reading.estimated && reading.kcal != null ? Math.max(0, reading.kcal - (s.builderKcal ?? 0)) : 0,
-        estimated: reading.estimated,
-      };
-      if (s.phone === 'running') {
-        s.phone = 'gone';
-        phoneTotals = deps.phone.stop(endedAtMs).catch(() => null);
-      } else if (s.phone === 'starting') {
-        // Nothing measured yet: the plain save path writes; the session goes.
-        s.discardOnStart = true;
-      }
-      return { reading, phoneTotals, topUp, source };
-    },
+    end,
 
     discard,
+
+    /**
+     * The finish of `workoutId`. Its CalorieFinish when this tracker held it,
+     * else undefined (a relaunch, or another workout). A returned finish with
+     * a stopped session is in hand until `settled`: the caller must pass it to
+     * syncFinishedWorkout (which saves or discards it) or discard it itself.
+     * Any native session not handed over is swept.
+     */
+    finishFor(workoutId: string, endedAtMs: number): CalorieFinish | undefined {
+      const h = held();
+      if (h != null && h !== workoutId) return undefined;
+      const f = h === workoutId ? end(endedAtMs) : undefined;
+      if (f?.phoneTotals) inHand.add(f);
+      else sweep();
+      return f;
+    },
+
+    /** Discards `workoutId`, and sweeps any native session it did not own. */
+    discardFor(workoutId: string): void {
+      const h = held();
+      if (h != null && h !== workoutId) return;
+      const phone = state?.workoutId === workoutId ? state.phone : null;
+      discard();
+      // A running or starting session is discarded by discard() itself.
+      if (phone !== 'running' && phone !== 'starting') sweep();
+    },
+
+    /** The finish's stopped session was saved or discarded. */
+    settled(f: CalorieFinish): void {
+      inHand.delete(f);
+    },
   };
 }

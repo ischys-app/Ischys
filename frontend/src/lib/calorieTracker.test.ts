@@ -356,3 +356,96 @@ test('finalReading has no side effects', async () => {
   assert.equal(h.calls.discard, 0);
   assert.equal(h.tracker.workoutId(), 'w1');
 });
+
+// --- finishFor / discardFor / settled: every session ends saved or discarded ---
+
+test('finishFor: hands a stopped session over, and sweeps nothing while it is in hand', async () => {
+  const h = harness();
+  h.tracker.begin(begin());
+  await flush();
+  const f = h.tracker.finishFor('w1', T0 + 60_000);
+  assert.ok(f?.phoneTotals, 'the stopped session goes to the save');
+  assert.deepEqual(h.calls.stop, [T0 + 60_000]);
+  // The screen's leave() for the same workout, after the layout finished it.
+  h.tracker.discardFor('w1');
+  // A finish of a workout the tracker never held (relaunch) while that one
+  // is still waiting for its save.
+  assert.equal(h.tracker.finishFor('w2', T0 + 70_000), undefined);
+  await flush();
+  assert.equal(h.calls.discard, 0, 'a session in hand is never swept');
+  h.tracker.settled(f!);
+  h.tracker.discardFor('w3');
+  await flush();
+  assert.equal(h.calls.discard, 1, 'once settled, an orphan is swept again');
+});
+
+test('finishFor a workout the tracker does not hold (relaunch): no finish, any orphan session swept', async () => {
+  const h = harness();
+  assert.equal(h.tracker.finishFor('w1', T0), undefined);
+  await flush();
+  assert.equal(h.calls.discard, 1);
+});
+
+test('finishFor while only claimed (begin still reading settings): closed, orphan swept, late begin starts nothing', async () => {
+  const h = harness();
+  h.tracker.claim('w1');
+  const f = h.tracker.finishFor('w1', T0 + 1_000);
+  assert.equal(f?.phoneTotals ?? null, null);
+  await flush();
+  assert.equal(h.calls.discard, 1);
+  h.tracker.begin(begin());
+  await flush();
+  assert.equal(h.calls.start.length, 0);
+});
+
+test('finishFor with no running session (estimate or Watch): sweeps so nothing native outlives the workout', async () => {
+  const h = harness();
+  h.tracker.begin(begin({ env: { ...env26, phoneSessionSupported: false } }));
+  await flush();
+  h.clock.now = T0 + 1_800_000;
+  const f = h.tracker.finishFor('w1', h.clock.now);
+  assert.deepEqual(f?.reading, { kcal: 100, estimated: true });
+  assert.equal(f?.phoneTotals, null);
+  await flush();
+  assert.equal(h.calls.discard, 1);
+  assert.equal(h.calls.stop.length, 0);
+});
+
+test('finishFor / discardFor leave another workout the tracker holds alone', async () => {
+  const h = harness();
+  h.tracker.begin(begin());
+  await flush();
+  assert.equal(h.tracker.finishFor('other', T0 + 1_000), undefined);
+  h.tracker.discardFor('other');
+  await flush();
+  assert.equal(h.tracker.workoutId(), 'w1');
+  assert.equal(h.calls.discard, 0);
+  assert.equal(h.calls.stop.length, 0);
+});
+
+test('discardFor: a running session is discarded once; no session → orphan swept', async () => {
+  const h = harness();
+  h.tracker.begin(begin());
+  await flush();
+  h.tracker.discardFor('w1');
+  await flush();
+  assert.equal(h.calls.discard, 1);
+  assert.equal(h.tracker.workoutId(), null);
+
+  const n = harness();
+  n.tracker.discardFor('w1');
+  await flush();
+  assert.equal(n.calls.discard, 1);
+});
+
+test('discardFor while the session is starting: discarded once the start resolves', async () => {
+  const h = harness({});
+  h.tracker.begin(begin());
+  await flush();
+  h.tracker.discardFor('w1');
+  await flush();
+  assert.equal(h.calls.discard, 0);
+  h.resolveStart('started');
+  await flush();
+  assert.equal(h.calls.discard, 1);
+});

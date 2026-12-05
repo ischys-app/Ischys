@@ -58,6 +58,8 @@ test('toWorkoutOut renders dates as ISO, booleans, nesting', () => {
     prCount: 1,
     avgHr: 130,
     maxHr: 160,
+    activeKcal: 241.6,
+    kcalEstimated: 1,
   };
   const set: WorkoutSetRow = { id: 's1', position: 0, type: 'normal', weight: 60, reps: 8, done: 1, isPr: 1 };
   const ex = toExerciseOut(exRow({ id: 'e1' }), null, null, []);
@@ -68,6 +70,8 @@ test('toWorkoutOut renders dates as ISO, booleans, nesting', () => {
   assert.equal(out.ended_at, '2026-07-10T09:00:00.000Z');
   assert.equal(out.status, 'completed');
   assert.equal(out.avg_hr, 130);
+  assert.equal(out.active_kcal, 241.6);
+  assert.equal(out.kcal_estimated, true);
   assert.equal(typeof out.total_volume, 'number');
   // set booleans map through the set mapper
   assert.equal(toHistorySession('w1', w.startedAt, [set]).sets[0].is_pr, true);
@@ -87,6 +91,8 @@ test('toWorkoutListItem carries muscle tags + ISO date', () => {
     prCount: 0,
     avgHr: null,
     maxHr: null,
+    activeKcal: null,
+    kcalEstimated: 0,
   };
   const item = toWorkoutListItem(w, ['Chest', 'Back']);
   assert.deepEqual(item.muscle_tags, ['Chest', 'Back']);

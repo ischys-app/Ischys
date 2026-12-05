@@ -131,6 +131,10 @@ export type WorkoutOut = {
   /** Null when the session was logged without a paired Apple Watch. */
   avg_hr?: number | null;
   max_hr?: number | null;
+  /** Active calories at finish; null when none could be computed. */
+  active_kcal?: number | null;
+  /** True when active_kcal is the bodyweight estimate, not a measurement. */
+  kcal_estimated?: boolean;
   exercises: WorkoutExerciseOut[];
 };
 

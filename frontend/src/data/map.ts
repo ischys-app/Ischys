@@ -59,6 +59,8 @@ export type WorkoutRow = {
   prCount: number;
   avgHr: number | null;
   maxHr: number | null;
+  activeKcal: number | null;
+  kcalEstimated: number;
 };
 export type WorkoutExerciseRow = {
   id: string;
@@ -179,6 +181,8 @@ export const toWorkoutOut = (w: WorkoutRow, exercises: WorkoutExerciseOut[]): Wo
   pr_count: w.prCount,
   avg_hr: w.avgHr,
   max_hr: w.maxHr,
+  active_kcal: w.activeKcal,
+  kcal_estimated: w.kcalEstimated === 1,
   exercises,
 });
 

@@ -129,6 +129,12 @@ export const workouts = sqliteTable('workouts', {
   // into this device's Health store, so it is not exported or imported.
   healthWorkoutUuid: text('health_workout_uuid'),
   healthWorkoutWriter: text('health_workout_writer'),
+  // Active calories at finish, measured (Watch or the iPhone's own workout
+  // session) or estimated from bodyweight; kcalEstimated says which (1 =
+  // estimate). Null when none could be computed (no bodyweight, no sensor).
+  // Not part of backups, the same as avg_hr.
+  activeKcal: real('active_kcal'),
+  kcalEstimated: integer('kcal_estimated').notNull().default(0),
   ...sync,
 });
 

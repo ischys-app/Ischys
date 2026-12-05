@@ -40,3 +40,19 @@ test('a favourite must name an existing exercise and goes when the exercise does
   db.exec(`DELETE FROM exercises WHERE id = 'e1'`);
   assert.equal((db.prepare('SELECT count(*) AS n FROM favorite_exercises').get() as { n: number }).n, 0);
 });
+
+test('workouts get active_kcal (nullable) and kcal_estimated (0 by default)', () => {
+  const db = migrated();
+  db.exec(`INSERT INTO workouts (id, started_at) VALUES ('w1', 1)`);
+  const row = db.prepare(`SELECT active_kcal, kcal_estimated FROM workouts WHERE id = 'w1'`).get() as {
+    active_kcal: number | null;
+    kcal_estimated: number;
+  };
+  assert.equal(row.active_kcal, null);
+  assert.equal(row.kcal_estimated, 0);
+});
+
+test('the calorie migration is registered as m0011', () => {
+  assert.ok(tags.includes('0011_add_workout_active_kcal'));
+  assert.match(readFileSync(join(DIR, 'migrations.js'), 'utf8'), /import m0011 from '\.\/0011_add_workout_active_kcal\.sql';/);
+});

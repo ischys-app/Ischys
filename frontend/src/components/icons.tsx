@@ -43,7 +43,13 @@ export function PlayFilledIcon({ size = 16, color }: IconProps) {
   );
 }
 
-export function StarIcon({ size = 12, color, strokeWidth = 2.4 }: IconProps) {
+/** `filled` paints the star in its stroke colour (favourites); the PR star stays an outline. */
+export function StarIcon({
+  size = 12,
+  color,
+  strokeWidth = 2.4,
+  filled = false,
+}: IconProps & { filled?: boolean }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
@@ -51,6 +57,7 @@ export function StarIcon({ size = 12, color, strokeWidth = 2.4 }: IconProps) {
         stroke={color}
         strokeWidth={strokeWidth}
         {...common}
+        fill={filled ? color : 'none'}
       />
     </Svg>
   );
@@ -424,6 +431,16 @@ export function PencilIcon({ size = 14, color, strokeWidth = 2.2 }: IconProps) {
         strokeWidth={strokeWidth}
         {...common}
       />
+    </Svg>
+  );
+}
+
+/** A standing figure: the "No muscles set" card on Exercise Detail. */
+export function FigureIcon({ size = 17, color, strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={4.5} r={2} stroke={color} strokeWidth={strokeWidth} {...common} />
+      <Path d="M5 9h14M12 9v6M12 15l-4 6M12 15l4 6" stroke={color} strokeWidth={strokeWidth} {...common} />
     </Svg>
   );
 }

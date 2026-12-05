@@ -220,6 +220,85 @@ export function watchSaveWaitMs(watchAwaitsOutcome: boolean): number {
   return watchAwaitsOutcome ? WATCH_VERDICT_TIMEOUT_MS + 12_000 : WATCH_SAVE_WAIT_MS;
 }
 
+// --- a finish started on the phone (#167) ------------------------------------
+//
+// Finishing on the phone used to send the Watch a plain "stop" and then wait
+// ten seconds for its "saved", writing its own entry when none came. While the
+// Watch app sits in the background with the wrist down, iOS often reports it
+// unreachable, so the stop was queued and reached the Watch whenever it next
+// woke, long after the phone had written. The Watch then saved its recording
+// too: two entries, and a phone that is not allowed to read workouts can
+// never find the second to take its own back.
+//
+// So the two now agree on ONE writer at the moment of the finish, and that
+// agreement needs no Health read:
+//
+// - The Watch can be reached now: it answers the stop at once, saying whether
+//   it has a recording it is saving. If it is, it is the writer and the phone
+//   only waits to hear it saved (or that the save failed).
+// - It cannot (unreachable, the send failed, no answer in time): the phone
+//   writes now and the queued command is a discard, so whenever the Watch
+//   does get it, it throws its recording away instead of saving a second one.
+//   Unless the phone will not write at all (Health not connected or writing
+//   off): then the Watch's recording is the only entry, and it saves.
+
+/** What became of the Watch when the phone finished (`endWatchWorkout`). */
+export type WatchHandoff =
+  /** It answered: it has a recording, and is ending and saving it. */
+  | 'watchSaves'
+  /** It answered: it has no recording to save. */
+  | 'noSession'
+  /** It could not answer now; the command was queued for when it can. */
+  | 'queued'
+  /** No paired Watch with the Ischys app. */
+  | 'none';
+
+/**
+ * How long a phone finish waits for a Watch that said it is saving. It ends
+ * its session (HealthKit confirms in about two seconds, and gives up at six),
+ * saves, and then confirms over the link it has just answered on, so this is
+ * reached only when the confirmation is lost; the Watch reports a failed save
+ * itself.
+ */
+export const WATCH_SAVE_AFTER_HANDOFF_MS = 45_000;
+
+/**
+ * What a phone finish does about Health given the handoff: `waitMs` is how
+ * long to wait for the Watch's save before writing, null to write at once;
+ * `recheck`, whether to look again later for a Watch recording beside an
+ * entry the phone wrote.
+ */
+export function phoneFinishPlan(handoff: WatchHandoff): {
+  waitMs: number | null;
+  recheck: boolean;
+} {
+  switch (handoff) {
+    case 'watchSaves':
+      return { waitMs: WATCH_SAVE_AFTER_HANDOFF_MS, recheck: true };
+    case 'queued':
+      return { waitMs: null, recheck: true };
+    case 'noSession':
+      // No session held is not proof of no recording: a Watch that ended its
+      // own session a moment ago (it could not reach the phone to ask, and
+      // queued its Finish) answers "saving" only while that save is under
+      // way, and nothing once it is done, though its report may still be on
+      // its way. So the phone writes, and looks again later; the report,
+      // when it comes, takes the phone's entry back (lateWatchSave.ts).
+      return { waitMs: null, recheck: true };
+    default:
+      return { waitMs: null, recheck: false };
+  }
+}
+
+/**
+ * The command queued for a Watch the phone could not reach as it finished: a
+ * discard when the phone writes the entry itself, so the Watch does not save
+ * a second one; a stop otherwise, so its recording is the entry.
+ */
+export function phoneFinishFallback(phoneWillWrite: boolean): 'stop' | 'discard' {
+  return phoneWillWrite ? 'discard' : 'stop';
+}
+
 /**
  * The id of the finish request in a Watch action, when the Watch is waiting to
  * hear how it went; null when it is not waiting, or the action is not a Finish.

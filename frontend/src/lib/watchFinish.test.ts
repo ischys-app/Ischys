@@ -8,6 +8,9 @@ import {
   completesWorkout,
   finishRequestId,
   finishVerdict,
+  phoneFinishFallback,
+  phoneFinishPlan,
+  WATCH_SAVE_AFTER_HANDOFF_MS,
   watchMayHaveSaved,
   notifyWatchFinished,
   onWatchFinished,
@@ -240,4 +243,48 @@ test('no Watch app, nothing seen: the phone is the only writer', () => {
 
 test('off iOS an installed watch app never saves to Health itself', () => {
   assert.equal(watchMayHaveSaved({ seenRecording: false, ios: false, watchAppInstalled: true }), false);
+});
+
+// --- a finish started on the phone (#167) ------------------------------------
+
+test('a Watch that says it is saving is the one writer: the phone waits for it', () => {
+  assert.deepEqual(phoneFinishPlan('watchSaves'), {
+    waitMs: WATCH_SAVE_AFTER_HANDOFF_MS,
+    recheck: true,
+  });
+});
+
+test('a Watch with no session to save leaves the phone to write at once', () => {
+  // Still rechecked: a Watch that closed its own session a moment ago holds
+  // none, yet its save of that recording can still be on its way.
+  assert.deepEqual(phoneFinishPlan('noSession'), { waitMs: null, recheck: true });
+});
+
+test('no Watch at all: the phone writes at once', () => {
+  assert.deepEqual(phoneFinishPlan('none'), { waitMs: null, recheck: false });
+});
+
+test('a Watch that could not be told now is not waited for: it was told to discard', () => {
+  // The command was queued (unreachable, the send failed, or no answer in
+  // time), and it tells the Watch to throw its recording away, because the
+  // phone writes now. A queued discard landing after a save is the one way
+  // left to two entries, so the recheck still runs.
+  assert.deepEqual(phoneFinishPlan('queued'), { waitMs: null, recheck: true });
+});
+
+test('the wait for a Watch that said it is saving outlasts its own end and save', () => {
+  // The Watch ends its session (HealthKit confirms in ~2s, `SessionEnd.timeout`
+  // gives up at 6s), closes the recording and saves it, then confirms. A wait
+  // shorter than that wrote a second entry.
+  assert.ok(WATCH_SAVE_AFTER_HANDOFF_MS >= 30_000);
+});
+
+test('a phone that will write tells an unreachable Watch to discard', () => {
+  assert.equal(phoneFinishFallback(true), 'discard');
+});
+
+test('a phone that will not write leaves an unreachable Watch to save, as before', () => {
+  // Health not connected on the phone, writing turned off, or not allowed:
+  // the Watch's recording is the only entry there will be.
+  assert.equal(phoneFinishFallback(false), 'stop');
 });

@@ -1,6 +1,8 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 import * as WearLink from '../wear-link';
+import type { OwnRemovalStatus } from '../../src/lib/lateWatchSave';
+import type { WatchHandoff } from '../../src/lib/watchFinish';
 
 /** Aggregates over a workout's window. A field is null when no Watch recorded it. */
 export type WorkoutMetrics = {
@@ -69,6 +71,7 @@ type HealthNativeModule = {
   replaceWorkout?(uuid: string, startedAt: number, endedAt: number): Promise<Record<string, unknown>>;
   removeIfWatchRecorded?(uuid: string, excluding: string[]): Promise<Record<string, unknown>>;
   phoneWorkoutEntries?(sinceMs: number): Promise<string[] | null>;
+  removeOwnWorkout?(uuid: string): Promise<Record<string, unknown>>;
   shouldRequestAuthorization?(): Promise<boolean>;
   isWatchAppInstalled?(): boolean;
   readWorkoutMetrics(startedAt: number, endedAt: number): Promise<WorkoutMetrics>;
@@ -77,6 +80,7 @@ type HealthNativeModule = {
   stopHeartRateUpdates(): void;
   startWatchWorkout(): void;
   stopWatchWorkout(discard: boolean): void;
+  endWatchWorkout?(fallbackDiscard: boolean): Promise<string>;
   updateWatchState(state: Record<string, unknown>): void;
   consumeWatchActions?(): Promise<Record<string, unknown>[]>;
   readBodyMeasurements?(): Promise<Record<string, { value: number; measuredAt: number; uuid: string }>>;
@@ -361,6 +365,28 @@ export const removeIfWatchRecorded = async (
   }
 };
 
+/**
+ * Deletes the entry the PHONE wrote, `uuid`, once the Watch has said it saved
+ * its own recording of the same workout (#167; src/lib/lateWatchSave.ts).
+ * Needs write access only. An entry the Watch wrote is never touched
+ * (`notOurs`). iOS only: anywhere else, or on an older native module, it is
+ * `unavailable`. Never throws.
+ */
+export const removeOwnWorkout = async (uuid: string): Promise<OwnRemovalStatus> => {
+  if (!native || typeof native.removeOwnWorkout !== 'function') return 'unavailable';
+  try {
+    const status = (await native.removeOwnWorkout(uuid))?.status;
+    return status === 'removed' ||
+      status === 'missing' ||
+      status === 'notOurs' ||
+      status === 'unavailable'
+      ? status
+      : 'failed';
+  } catch {
+    return 'failed';
+  }
+};
+
 /** Avg/max HR and energy a Watch recorded for [startedAt, endedAt]. */
 export const readWorkoutMetrics = async (
   startedAt: number,
@@ -454,6 +480,37 @@ export const startWatchWorkout = (): void =>
 export const stopWatchWorkout = (discard = false): void =>
   WearLink.handlesWatch ? WearLink.stopWorkout(discard) : native?.stopWatchWorkout(discard);
 
+/**
+ * Ends the Watch session for a finish started on the phone, and says which of
+ * the two writes the workout to Health (#167; `WatchHandoff` in
+ * src/lib/watchFinish.ts). `fallback`: what a Watch that cannot answer now is
+ * queued, a discard (the phone writes) or a stop (it saves).
+ *
+ * A Wear OS watch saves nothing itself, so there it is told to stop and the
+ * answer is "none". So is it with no native module. An older native module
+ * without the call gets the plain stop, and "watchSaves", which keeps the
+ * old wait-then-write behaviour.
+ */
+export const endWatchWorkout = async (fallback: 'stop' | 'discard'): Promise<WatchHandoff> => {
+  if (WearLink.handlesWatch) {
+    WearLink.stopWorkout(false);
+    return 'none';
+  }
+  if (!native) return 'none';
+  if (typeof native.endWatchWorkout !== 'function') {
+    native.stopWatchWorkout(false);
+    return 'watchSaves';
+  }
+  try {
+    const outcome = await native.endWatchWorkout(fallback === 'discard');
+    return outcome === 'watchSaves' || outcome === 'noSession' || outcome === 'queued'
+      ? outcome
+      : 'none';
+  } catch {
+    return 'queued';
+  }
+};
+
 /** A control the user tapped on the Watch. Applied by the phone (JS is source of truth). */
 export type WatchAction =
   /**
@@ -481,8 +538,19 @@ export type WatchAction =
   /**
    * The Watch confirming it saved this session's HKWorkout (see healthSync).
    * `uuid` is that HKWorkout's; absent from a Watch build that predates #90.
+   * `startedAt`/`endedAt` (epoch ms): when the recording ran, so a save heard
+   * after the phone wrote its own entry can be matched to its workout (#167);
+   * absent from older Watch builds.
    */
-  | { action: 'workoutSaved'; uuid?: string }
+  | { action: 'workoutSaved'; uuid?: string; startedAt?: number; endedAt?: number }
+  /**
+   * The Watch saying a save it was meant to make did not happen (too short,
+   * the end never confirmed, or HealthKit refused), so the phone writes the
+   * workout itself without waiting any longer (#167). `sentAt` (epoch ms, the
+   * Watch's clock): a copy queued after the live send failed can arrive much
+   * later, and counts from then; absent from older Watch builds.
+   */
+  | { action: 'workoutSaveFailed'; sentAt?: number }
   /**
    * Wear OS only: what the Watch's session measured, sent once as it ends and
    * is kept (not on a discard). Takes the place of `workoutSaved` there — the

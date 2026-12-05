@@ -653,7 +653,7 @@
   "library.favAdded": "已加入收藏",
   "library.favRemoved": "已取消收藏",
   "library.noFavMatch": "收藏中没有与“{query}”匹配的动作",
-  "library.noFavourites": "还没有收藏。长按动作或点它的星标即可添加。",
+  "library.noFavourites": "还没有收藏。长按动作，或打开它后点星标。",
   "library.searchAll": "搜索全部动作",
   "library.favA11y": "{name}，已收藏",
   "exerciseDetail.editLabel": "编辑动作",

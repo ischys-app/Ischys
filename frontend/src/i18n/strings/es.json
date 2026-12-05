@@ -670,7 +670,7 @@
   "library.favAdded": "Añadido a favoritos",
   "library.favRemoved": "Quitado de favoritos",
   "library.noFavMatch": "Ningún favorito coincide con \"{query}\"",
-  "library.noFavourites": "Aún no tienes favoritos. Mantén pulsado un ejercicio o toca su estrella para añadir uno.",
+  "library.noFavourites": "Aún no tienes favoritos. Mantén pulsado un ejercicio, o ábrelo y toca la estrella.",
   "library.searchAll": "Buscar en todos los ejercicios",
   "library.favA11y": "{name}, favorito",
   "exerciseDetail.editLabel": "Editar ejercicio",

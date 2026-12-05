@@ -2754,7 +2754,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Empty state when a search inside the Favourites filter finds nothing; {query} is what the user typed.',
   },
   'library.noFavourites': {
-    en: 'No favourites yet. Long-press an exercise or tap its star to add one.',
+    en: 'No favourites yet. Long-press an exercise, or open it and tap the star.',
     note: 'Empty state of the Favourites filter when there are none.',
   },
   'library.searchAll': {

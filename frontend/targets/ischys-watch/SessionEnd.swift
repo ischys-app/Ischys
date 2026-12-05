@@ -105,3 +105,47 @@ struct SessionEnd {
     return sessionStart.timeIntervalSince(sentAt) <= clockSkew
   }
 }
+
+/// A recording being saved after its session was closed (#167).
+///
+/// `WorkoutManager.close` forgets the session at once and saves its recording
+/// in the background. A stop the phone sends in that moment (the workout ended
+/// on the wrist just before it was finished on the phone) finds no session,
+/// and would be told nothing is being saved: the phone would write its own
+/// entry beside the one about to land. So the save is tracked until HealthKit
+/// answers, and the stop is told it is being made.
+struct SaveInFlight {
+  /// How long a save is taken to be under way at most. HealthKit answers in a
+  /// second or two; a completion that never comes must not leave every later
+  /// stop told that something is being saved.
+  static let limit: TimeInterval = 30
+
+  /// Saves begun and not finished.
+  private(set) var count = 0
+  /// When the session of the latest save began.
+  private(set) var sessionStart: Date?
+  /// When the latest save began.
+  private(set) var begunAt: Date?
+
+  mutating func began(sessionStart start: Date?, now: Date = Date()) {
+    count += 1
+    sessionStart = start
+    begunAt = now
+  }
+
+  mutating func finished() {
+    count = max(0, count - 1)
+    if count == 0 {
+      sessionStart = nil
+      begunAt = nil
+    }
+  }
+
+  /// Whether a stop from the phone sent at `sentAt` is told a recording is
+  /// being saved: one is, and of a session the stop can be about (a stop the
+  /// phone queued for an older workout is not; `SessionEnd.commandApplies`).
+  func answersSaving(sentAt: Date?, now: Date = Date()) -> Bool {
+    guard count > 0, let begunAt, now.timeIntervalSince(begunAt) < Self.limit else { return false }
+    return SessionEnd.commandApplies(sentAt: sentAt, sessionStart: sessionStart)
+  }
+}

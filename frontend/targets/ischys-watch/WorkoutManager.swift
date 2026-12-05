@@ -27,6 +27,15 @@ final class WorkoutManager: NSObject, ObservableObject {
   /// the phone is told when it finishes, so that it does not write a second
   /// entry of its own (#167).
   var savesRecording: Bool { session != nil && ending.keepsRecording }
+  /// Recordings being saved after their session was closed (`SaveInFlight`).
+  /// Main queue only.
+  private var saving = SaveInFlight()
+  /// Whether a stop from the phone sent at `sentAt` must be told a recording
+  /// is being saved although no session is held any more: `close` has begun
+  /// saving it (#167). Main queue only.
+  func savingClosedSession(forStopSentAt sentAt: Date?) -> Bool {
+    saving.answersSaving(sentAt: sentAt)
+  }
   /// A workout the phone launched us into while the previous session was still
   /// ending. Started as soon as that one is closed.
   private var startWhenClosed: HKWorkoutConfiguration?
@@ -222,6 +231,11 @@ final class WorkoutManager: NSObject, ObservableObject {
   @MainActor
   private func close(_ outcome: SessionEnd.Outcome, endedAt date: Date, confirmed: Bool) {
     let builder = self.builder
+    // From here until HealthKit answers, a stop from the phone finds no
+    // session, and must still hear that this recording is being saved.
+    if confirmed && outcome == .save && builder != nil {
+      saving.began(sessionStart: sessionStart)
+    }
     // The phone may be waiting on this save, told that we would make it. If
     // it is not going to happen, say so, so the phone writes the workout now
     // rather than after a long wait, or not at all (#167).
@@ -237,6 +251,9 @@ final class WorkoutManager: NSObject, ObservableObject {
           builder?.discardWorkout()
         case .save:
           builder?.finishWorkout { workout, _ in
+            // After the report below is on its way, so a stop told "saving"
+            // is followed by the report it waits for.
+            defer { Task { @MainActor in WorkoutManager.shared.saving.finished() } }
             // Confirm the save to the phone so it doesn't write a duplicate. If
             // this never arrives — the save failed, auth was missing, we crashed —
             // the phone times out waiting and writes the workout itself, so a

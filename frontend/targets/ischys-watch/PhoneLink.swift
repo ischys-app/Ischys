@@ -365,6 +365,9 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     else { return false }
     WorkoutModel.shared.finishSettled()
     // Also leaves the workout's pages when there is no session to end.
-    return WorkoutModel.shared.endSessionOrLeave(discard: cmd == "discard")
+    let ending = WorkoutModel.shared.endSessionOrLeave(discard: cmd == "discard")
+    // A session closed a moment ago, on the wrist, may still be being saved:
+    // that is a save too, and its report follows (#167).
+    return ending || WorkoutManager.shared.savingClosedSession(forStopSentAt: sentAt)
   }
 }

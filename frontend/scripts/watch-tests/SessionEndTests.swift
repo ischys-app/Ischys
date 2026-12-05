@@ -174,6 +174,62 @@ check("a session started a moment after the command, within clock skew, still en
   SessionEnd.commandApplies(sentAt: sent, sessionStart: at(1))
 }
 
+// --- a save still in flight after the session was closed (#167) ---
+
+check("with no save in flight, a phone stop is not told one is being made") {
+  !SaveInFlight().answersSaving(sentAt: sent)
+}
+
+check("a save started by close and not finished: the phone is told it is being made") {
+  // The session was ended on the wrist moments before; its save is under way
+  // when the phone's stop arrives.
+  var s = SaveInFlight()
+  s.began(sessionStart: at(-1_800))
+  return s.answersSaving(sentAt: sent)
+}
+
+check("once the save has finished, a phone stop is not told one is being made") {
+  var s = SaveInFlight()
+  s.began(sessionStart: at(-1_800))
+  s.finished()
+  return !s.answersSaving(sentAt: sent)
+}
+
+check("a stop from an older workout, queued, is not told about a later one's save") {
+  var s = SaveInFlight()
+  s.began(sessionStart: at(300))
+  return !s.answersSaving(sentAt: sent)
+}
+
+check("a stop with no send time is told about a save in flight, as before") {
+  var s = SaveInFlight()
+  s.began(sessionStart: at(-1_800))
+  return s.answersSaving(sentAt: nil)
+}
+
+check("two saves in flight: one finishing leaves the other reported") {
+  var s = SaveInFlight()
+  s.began(sessionStart: at(-3_600))
+  s.began(sessionStart: at(-1_800))
+  s.finished()
+  return s.answersSaving(sentAt: sent)
+}
+
+check("a finish reported more often than saves began does not go below none") {
+  var s = SaveInFlight()
+  s.finished()
+  s.began(sessionStart: at(-1_800))
+  return s.answersSaving(sentAt: sent)
+}
+
+check("a save HealthKit never answered stops being reported after a while") {
+  // Its completion lost, the count would otherwise say "saving" for good.
+  var s = SaveInFlight()
+  s.began(sessionStart: at(-1_800), now: at(-1))
+  return s.answersSaving(sentAt: sent, now: at(-1) + 5)
+    && !s.answersSaving(sentAt: sent, now: at(-1) + SaveInFlight.limit + 1)
+}
+
 if failures > 0 {
   print("\(failures) failed")
   exit(1)

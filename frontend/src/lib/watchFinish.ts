@@ -280,8 +280,10 @@ export function phoneFinishPlan(handoff: WatchHandoff): {
     case 'noSession':
       // No session held is not proof of no recording: a Watch that ended its
       // own session a moment ago (it could not reach the phone to ask, and
-      // queued its Finish) is still closing and saving it, and answers that
-      // it has nothing. So the phone writes, and looks again later.
+      // queued its Finish) answers "saving" only while that save is under
+      // way, and nothing once it is done, though its report may still be on
+      // its way. So the phone writes, and looks again later; the report,
+      // when it comes, takes the phone's entry back (lateWatchSave.ts).
       return { waitMs: null, recheck: true };
     default:
       return { waitMs: null, recheck: false };

@@ -300,6 +300,31 @@ export function replaceExercise(
 }
 
 /**
+ * The cards show each exercise as it now is: one renamed or reshaped from the
+ * library while this screen was open (Add exercise, then Detail, then Edit)
+ * takes its new name, initials, equipment and kind. Sets, notes and rest stay.
+ * Unchanged, the same session comes back.
+ */
+export function refreshExerciseInfo(
+  s: EditSession,
+  fresh: ReadonlyMap<string, ChosenExercise>,
+): EditSession {
+  let changed = false;
+  const exercises = s.exercises.map((e) => {
+    const f = fresh.get(e.exerciseCatalogId);
+    if (
+      !f ||
+      (f.name === e.name && f.initials === e.initials && f.equipment === e.equipment && f.kind === e.kind)
+    ) {
+      return e;
+    }
+    changed = true;
+    return { ...e, name: f.name, initials: f.initials, equipment: f.equipment, kind: f.kind };
+  });
+  return changed ? { ...s, exercises } : s;
+}
+
+/**
  * `order` lists the cards top to bottom. A removed row is not one of them and
  * does not move: the cards are dealt, in their new order, into the places
  * cards already hold.

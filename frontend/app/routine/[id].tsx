@@ -25,6 +25,7 @@ import {
   getRoutine,
   updateRoutine,
 } from '../../src/api/routines';
+import { getExercise } from '../../src/api/workouts';
 import type {
   ExerciseOut,
   RoutineExerciseIn,
@@ -56,6 +57,7 @@ import {
   withoutLoneGroups,
 } from '../../src/domain/supersets';
 import { takePendingSelection } from '../../src/lib/pendingSelection';
+import { freshSelected, refreshExercises } from '../../src/lib/pickerSelection';
 import { getWeightUnit } from '../../src/lib/weightUnit';
 import { color, font, themed, withAlpha } from '../../src/theme/tokens';
 import { useThemed } from '../../src/theme/ThemeProvider';
@@ -119,6 +121,8 @@ export default function RoutineBuilder() {
 
   const [name, setName] = useState('');
   const [exercises, setExercises] = useState<REx[]>([]);
+  const exercisesRef = useRef(exercises);
+  exercisesRef.current = exercises;
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [restSheetExId, setRestSheetExId] = useState<string | null>(null);
@@ -184,6 +188,15 @@ export default function RoutineBuilder() {
       }
       const target = replaceTarget.current;
       replaceTarget.current = null;
+
+      // An exercise may have been edited from the library (Detail, then
+      // Edit): show the rows' exercises as they now are.
+      const ids = new Set(exercisesRef.current.map((e) => e.exercise.id));
+      if (ids.size) {
+        void freshSelected(ids, [], (id) => getExercise(id).catch(() => null)).then((fresh) =>
+          setExercises((prev) => refreshExercises(prev, fresh)),
+        );
+      }
 
       const picked = takePendingSelection();
       if (!picked || picked.length === 0) return;

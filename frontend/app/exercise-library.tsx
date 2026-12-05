@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CategoryOut, ExerciseOut } from '../src/api/types';
 import {
   addWorkoutExercises,
+  getExercise,
   listCategories,
   listExerciseUsage,
   listExercises,
@@ -49,6 +50,7 @@ import {
   withFavourite,
 } from '../src/domain/librarySections';
 import { registerPicker } from '../src/lib/exercisePicker';
+import { freshSelected, withFresh } from '../src/lib/pickerSelection';
 import { accentA, color, font, themed } from '../src/theme/tokens';
 import { useThemed } from '../src/theme/ThemeProvider';
 import { getLang } from '../src/i18n/current';
@@ -95,6 +97,8 @@ export default function ExerciseLibrary() {
   // selection was made from and an id-only set could no longer resolve it.
   // Insertion order is the add order.
   const [selected, setSelected] = useState<Map<string, ExerciseOut>>(new Map());
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,6 +171,14 @@ export default function ExerciseLibrary() {
       });
       if (signal.cancelled) return;
       setExercises(list);
+      // An exercise edited from here (Detail, then Edit) must be handed back
+      // as it now is: swap each selected one for its fresh copy.
+      const ids = [...selectedRef.current.keys()];
+      if (ids.length) {
+        void freshSelected(ids, list, (id) => getExercise(id).catch(() => null)).then((fresh) => {
+          if (!signal.cancelled) setSelected((prev) => withFresh(prev, fresh));
+        });
+      }
     } catch (e) {
       if (signal.cancelled) return;
       // Keep whatever list we already have — a transient failure (e.g. the DB
@@ -273,8 +285,6 @@ export default function ExerciseLibrary() {
   // top, rather than keeping a second copy that would disagree the moment
   // either side changed. Browse mode registers nothing: there's nothing to add
   // to, so detail shows no bar.
-  const selectedRef = useRef(selected);
-  selectedRef.current = selected;
   useEffect(() => {
     if (browseMode) return;
     return registerPicker({

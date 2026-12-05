@@ -30,6 +30,7 @@ import { LOCAL_USER_ID, newId, nowMs } from './ids';
 import { toCategoryOut, toHistorySession, toMuscleOut, type ExerciseRow } from './map';
 import { filterExercises, sortByName } from './labels';
 import { getLang } from '../i18n/current';
+import { dropSummariesForExercises } from '../lib/summaryCache';
 import { exerciseLabel } from '../i18n/catalogNames';
 import { completedSessionsFor, hydrateExercises, loadExercise } from './queries';
 import {
@@ -232,6 +233,8 @@ export async function patchExercise(
       }
     }
   });
+  // A cached summary froze this exercise's name and muscles.
+  dropSummariesForExercises([id]);
   return getExercise(id);
 }
 
@@ -741,6 +744,9 @@ export async function mergeExercises(
       }
     }
   });
+
+  // Cached summaries froze the discarded rows' names and the survivor's records.
+  dropSummariesForExercises([survivorId, ...losers]);
 
   const survivorStat = (await exerciseStats([survivorId])).get(survivorId);
   return {

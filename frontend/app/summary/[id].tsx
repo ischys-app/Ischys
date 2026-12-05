@@ -242,7 +242,9 @@ export default function WorkoutSummary() {
       if (!workoutId) return;
       if (summary) {
         const cached = getSummary(workoutId);
-        if (cached && cached !== summary) setSummary(cached);
+        // Gone: an exercise edit or merge dropped it (its names were stale).
+        // Null hands over to the fallback, which reads the workout as it is.
+        if (cached !== summary) setSummary(cached);
         return;
       }
       let cancelled = false;

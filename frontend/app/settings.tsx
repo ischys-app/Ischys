@@ -3,7 +3,7 @@
  * about links. Pushed onto the root Stack from Profile.
  * Source of truth: export/ischys-app/Settings.dc.html.
  */
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -221,6 +221,12 @@ export default function Settings() {
   const [bwKg, setBwKg] = useState<number | null>(null);
   const [bwOpen, setBwOpen] = useState(false);
   const [bwInput, setBwInput] = useState('');
+  // `/settings?focus=bodyweight` (the Summary's "Set your bodyweight" link)
+  // opens straight into the bodyweight sheet.
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  useEffect(() => {
+    if (focus === 'bodyweight') setBwOpen(true);
+  }, [focus]);
   useEffect(() => {
     void (async () => {
       // With Health connected, take the weight from there rather than making the

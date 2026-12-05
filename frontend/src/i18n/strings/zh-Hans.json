@@ -633,6 +633,7 @@
   "editExercise.nameTaken": "已有同名动作",
   "editExercise.kindLocked": "记录过组后，类型无法更改。",
   "editExercise.notCustom": "只能编辑你创建的动作。",
+  "editExercise.notFound": "这个动作已不存在。",
   "library.all": "全部",
   "library.yourLifts": "你的常用动作",
   "library.new": "新建",

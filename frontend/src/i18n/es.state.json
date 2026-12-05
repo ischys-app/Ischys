@@ -8853,5 +8853,10 @@
     "enHash": "6df2fd08e04d7aaa",
     "status": "manual",
     "esHash": "6ef1d9c981f0d111"
+  },
+  "ui:editExercise.notFound": {
+    "enHash": "b72fc85d09ced2c4",
+    "status": "manual",
+    "esHash": "e129af61a7285724"
   }
 }

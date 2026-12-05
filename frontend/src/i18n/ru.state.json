@@ -9418,5 +9418,10 @@
     "enHash": "6df2fd08e04d7aaa",
     "status": "manual",
     "ruHash": "73fd55c36772a947"
+  },
+  "ui:editExercise.notFound": {
+    "enHash": "b72fc85d09ced2c4",
+    "status": "manual",
+    "ruHash": "a27cfac7aa3f3173"
   }
 }

@@ -716,6 +716,7 @@
   "editExercise.nameTaken": "Упражнение с таким названием уже есть",
   "editExercise.kindLocked": "Тип нельзя изменить после того, как записаны подходы.",
   "editExercise.notCustom": "Изменять можно только созданные вами упражнения.",
+  "editExercise.notFound": "Этого упражнения больше нет.",
   "library.all": "Все",
   "library.yourLifts": "ВАШИ УПРАЖНЕНИЯ",
   "library.new": "Новое",

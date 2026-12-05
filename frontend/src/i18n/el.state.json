@@ -8723,5 +8723,10 @@
     "enHash": "6df2fd08e04d7aaa",
     "status": "manual",
     "elHash": "e51358668096ae11"
+  },
+  "ui:editExercise.notFound": {
+    "enHash": "b72fc85d09ced2c4",
+    "status": "manual",
+    "elHash": "e0c3c3ff848e2f8e"
   }
 }

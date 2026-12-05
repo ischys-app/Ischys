@@ -648,6 +648,7 @@
   "editExercise.nameTaken": "Ya existe un ejercicio con este nombre",
   "editExercise.kindLocked": "El tipo no puede cambiar una vez que has registrado series.",
   "editExercise.notCustom": "Solo puedes editar los ejercicios que has creado.",
+  "editExercise.notFound": "Este ejercicio ya no existe.",
   "library.all": "Todos",
   "library.yourLifts": "TUS EJERCICIOS",
   "library.new": "Nuevo",

@@ -8553,5 +8553,10 @@
     "enHash": "6df2fd08e04d7aaa",
     "status": "manual",
     "zhHash": "7903b19fda926f86"
+  },
+  "ui:editExercise.notFound": {
+    "enHash": "b72fc85d09ced2c4",
+    "status": "manual",
+    "zhHash": "ee237391d719060d"
   }
 }

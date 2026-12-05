@@ -647,6 +647,7 @@
   "editExercise.nameTaken": "Υπάρχει ήδη άσκηση με αυτό το όνομα",
   "editExercise.kindLocked": "Το είδος δεν αλλάζει αφού καταγράψεις σετ.",
   "editExercise.notCustom": "Μπορείς να επεξεργαστείς μόνο ασκήσεις που δημιούργησες.",
+  "editExercise.notFound": "Αυτή η άσκηση δεν υπάρχει πια.",
   "library.all": "Όλα",
   "library.yourLifts": "ΟΙ ΑΣΚΗΣΕΙΣ ΣΟΥ",
   "library.new": "Νέα",

@@ -90,7 +90,7 @@ export async function listExercises(
 
 export async function getExercise(id: string): Promise<ExerciseOut> {
   const ex = await loadExercise(id);
-  if (!ex) throw new Error('exercise not found');
+  if (!ex) throw new Error(t('editExercise.notFound'));
   return ex;
 }
 
@@ -209,7 +209,7 @@ export async function patchExercise(
         .from(schema.exercises)
         .where(eq(schema.exercises.id, id))
     )[0];
-    if (!row) throw new Error('exercise not found');
+    if (!row) throw new Error(t('editExercise.notFound'));
     const logged = patchChangesKind(row, body) ? await hasLoggedSets(id, tx) : false;
     const others =
       opts.rejectDuplicateName && body.name !== undefined

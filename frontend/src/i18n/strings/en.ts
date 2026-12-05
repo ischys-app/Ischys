@@ -2668,6 +2668,10 @@ export const strings: Record<string, StringDef> = {
     en: 'Only exercises you created can be edited.',
     note: 'Error when an edit reaches a built-in exercise. Rare.',
   },
+  'editExercise.notFound': {
+    en: 'This exercise no longer exists.',
+    note: 'Error when the exercise being opened or saved has been deleted or merged into another meanwhile. Rare.',
+  },
   'library.all': {
     en: 'All',
     note: 'First filter chip in the exercise library: show every category. Max 6 characters; chip.',

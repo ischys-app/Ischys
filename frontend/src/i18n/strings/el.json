@@ -347,7 +347,7 @@
   "summary.statSets": "ΣΕΤ",
   "summary.statCalories": "ΕΝΕΡΓΕΣ ΘΕΡΜΙΔΕΣ",
   "summary.kcal": "kcal",
-  "summary.caloriesEstimatedNote": "Από το σωματικό σου βάρος και τον ενεργό χρόνο",
+  "summary.caloriesEstimatedNote": "Από το βάρος και τον χρόνο σου",
   "summary.calA11y": "Ενεργές θερμίδες, {kcal}",
   "summary.calA11yEstimated": "Ενεργές θερμίδες, περίπου {kcal}, κατά εκτίμηση από το σωματικό σου βάρος",
   "summary.setBodyweight": "Όρισε το σωματικό σου βάρος για εκτίμηση θερμίδων",

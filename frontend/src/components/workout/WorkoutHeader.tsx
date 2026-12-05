@@ -9,7 +9,7 @@ import { textScale } from '../../theme/textScale';
 import { DraggableSheet } from '../DraggableSheet';
 import { PressableScale } from '../PressableScale';
 import { BackChevronIcon, FlameIcon, HeartFilledIcon, TrashIcon } from '../icons';
-import { calColumnFlex, formatKcal } from '../../lib/calorieDisplay';
+import { calColumnFlex, formatKcal, showCalColumn } from '../../lib/calorieDisplay';
 import { ProfileAvatar } from '../ProfileAvatar';
 import { useThemed } from '../../theme/ThemeProvider';
 
@@ -142,9 +142,10 @@ export function WorkoutHeader({
   const [confirmOpen, setConfirmOpen] = useState(false);
   // HR and CAL are independent columns in the data strip (mono label +
   // tabular value): HR when a sensor streams it, CAL whenever there is a
-  // value, even without HR (the bodyweight estimate). CAL is always last.
+  // value of at least 1 kcal, even without HR (the bodyweight estimate).
+  // CAL is always last.
   const hrShown = heartRate != null;
-  const kcal = activeCal != null ? formatKcal(activeCal) : null;
+  const kcal = showCalColumn(activeCal) ? formatKcal(activeCal as number) : null;
 
   return (
     <View style={[styles.header, { paddingTop: topInset }]}>

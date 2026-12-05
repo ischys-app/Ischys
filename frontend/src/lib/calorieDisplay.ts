@@ -28,3 +28,11 @@ export function showSetBodyweightLink(a: {
 }): boolean {
   return a.activeKcal == null && a.justFinished && a.bodyweightKg == null;
 }
+
+/**
+ * Whether the header shows the CAL column at all. An estimate starts at 0 and
+ * the design never shows "0", so the column waits for the first whole kcal.
+ */
+export function showCalColumn(kcal: number | null | undefined): boolean {
+  return kcal != null && kcal >= 1;
+}

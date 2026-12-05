@@ -7,6 +7,7 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   Platform,
@@ -28,7 +29,10 @@ import {
   listExerciseUsage,
   listExercises,
   listFavoriteIds,
+  setFavorite,
 } from '../src/api/workouts';
+import { FavouriteToast, type FavouriteToastState } from '../src/components/FavouriteToast';
+import { haptics } from '../src/lib/haptics';
 import { ChevronRightIcon, InfoIcon, PlusIcon, SearchIcon, StarIcon } from '../src/components/icons';
 import { setPendingSelection } from '../src/lib/pendingSelection';
 import { ExerciseAvatar } from '../src/components/ExerciseAvatar';
@@ -42,6 +46,7 @@ import {
   FAVOURITES,
   showFavouritesChip,
   visibleExercises,
+  withFavourite,
 } from '../src/domain/librarySections';
 import { registerPicker } from '../src/lib/exercisePicker';
 import { accentA, color, font, themed } from '../src/theme/tokens';
@@ -102,6 +107,31 @@ export default function ExerciseLibrary() {
   const [sectionFavIds, setSectionFavIds] = useState<Set<string>>(new Set());
   const favIdsRef = useRef(favIds);
   favIdsRef.current = favIds;
+  const [toast, setToast] = useState<FavouriteToastState>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  // Long-press (or the screen-reader action) on a row. Only the live set
+  // changes; the FAVOURITES section keeps its rows until the next focus,
+  // search or filter change.
+  const toggleFavourite = useCallback((ex: ExerciseOut) => {
+    const on = !favIdsRef.current.has(ex.id);
+    haptics.commit();
+    setFavIds((prev) => withFavourite(prev, ex.id, on));
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ added: on, id: Date.now() });
+    toastTimer.current = setTimeout(() => setToast(null), 2000);
+    AccessibilityInfo.announceForAccessibility(on ? t('library.favAdded') : t('library.favRemoved'));
+    setFavorite(ex.id, on).catch(() => {
+      setFavIds((prev) => withFavourite(prev, ex.id, !on));
+      haptics.error();
+    });
+  }, []);
 
   // Debounce search input by 300ms so we don't re-run the local query on every keystroke.
   useEffect(() => {
@@ -304,6 +334,10 @@ export default function ExerciseLibrary() {
 
   const headerBottom = 158; // px reserved for the absolute header (matches HTML).
   const ctaHeight = 52;
+  // The floating stack the toast sits above: Add, plus Merge (and Add as
+  // superset when adding to a workout) once two are picked; 44 high, gap 10.
+  const extraCtas = selCount >= 2 ? (workoutId && !pickMode ? 2 : 1) : 0;
+  const ctaStackHeight = selCount > 0 ? ctaHeight + extraCtas * (44 + 10) : 0;
   const scrollBottomPad = ctaHeight + 24 + insets.bottom + 24;
 
   return (
@@ -344,6 +378,7 @@ export default function ExerciseLibrary() {
             selected={selected.has(item.id)}
             selectable={!browseMode}
             onToggle={() => toggle(item)}
+            onToggleFavourite={() => toggleFavourite(item)}
           />
         )}
         ItemSeparatorComponent={() => <View style={styles.rowGap} />}
@@ -496,6 +531,11 @@ export default function ExerciseLibrary() {
           </PressableScale>
         </View>
       ) : null}
+
+      <FavouriteToast
+        toast={toast}
+        bottom={24 + insets.bottom + (ctaStackHeight > 0 ? ctaStackHeight + 12 : 0)}
+      />
     </View>
   );
 }
@@ -513,6 +553,7 @@ function ExerciseRow({
   selected,
   selectable,
   onToggle,
+  onToggleFavourite,
 }: {
   exercise: ExerciseOut;
   /** Live: the star shows the moment it's toggled. */
@@ -520,9 +561,12 @@ function ExerciseRow({
   selected: boolean;
   selectable: boolean;
   onToggle: () => void;
+  /** Long-press, in browse and add modes alike. */
+  onToggleFavourite: () => void;
 }) {
   useThemed();
   const router = useRouter();
+  const [pressed, setPressed] = useState(false);
   const category = exercise.category?.name;
   const equipment = equipmentLabel(exercise.equipment, getLang());
   const meta = category ? `${equipment} · ${category}` : equipment;
@@ -538,12 +582,30 @@ function ExerciseRow({
     // The whole row selects. It used to open details, with only the 44pt
     // checkbox selecting — and people tapped the name expecting it to select,
     // which is the more common intent on a screen called Add Exercise.
-    <Pressable
+    // A long-press favourites instead; Pressable then skips onPress, so it
+    // never also selects or opens the row.
+    <PressableScale
+      activeScale={0.985}
       onPress={selectable ? onToggle : openDetail}
+      onLongPress={onToggleFavourite}
+      delayLongPress={500}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       style={[
         styles.row,
-        { backgroundColor: selected ? accentA(0.07) : 'transparent' },
+        {
+          backgroundColor: selected ? accentA(0.07) : pressed ? color.surface2 : 'transparent',
+        },
       ]}
+      accessibilityActions={[
+        {
+          name: 'favourite',
+          label: favourite ? t('exerciseDetail.favRemove') : t('exerciseDetail.favAdd'),
+        },
+      ]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'favourite') onToggleFavourite();
+      }}
       accessibilityRole="button"
       accessibilityState={selectable ? { selected } : undefined}
       accessibilityLabel={favourite ? t('library.favA11y', { name: exercise.name }) : exercise.name}
@@ -610,7 +672,7 @@ function ExerciseRow({
           <ChevronRightIcon size={14} color={color.text3} strokeWidth={2.4} />
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

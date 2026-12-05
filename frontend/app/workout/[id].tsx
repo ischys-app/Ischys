@@ -1942,6 +1942,7 @@ export default function ActiveWorkout() {
         // none for anyone else); the estimate is any profile's.
         heartRate={isOwnerActive() ? (heartRate ?? live.bpm) : null}
         activeCal={live.kcal}
+        calEstimated={live.estimated}
         // With 2+ profiles, whose workout this is (P5). The tab bar that
         // names them elsewhere is hidden here.
         who={

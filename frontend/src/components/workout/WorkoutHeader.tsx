@@ -8,7 +8,8 @@ import { color, font, TAP_TARGET, themed, withAlpha } from '../../theme/tokens';
 import { textScale } from '../../theme/textScale';
 import { DraggableSheet } from '../DraggableSheet';
 import { PressableScale } from '../PressableScale';
-import { BackChevronIcon, HeartFilledIcon, TrashIcon } from '../icons';
+import { BackChevronIcon, FlameIcon, HeartFilledIcon, TrashIcon } from '../icons';
+import { calColumnFlex, formatKcal } from '../../lib/calorieDisplay';
 import { ProfileAvatar } from '../ProfileAvatar';
 import { useThemed } from '../../theme/ThemeProvider';
 
@@ -24,10 +25,13 @@ type Props = {
   onFinish: () => void;
   /** Abandon the session without recording it. Omitted → no discard control. */
   onDiscard?: () => void;
-  /** Live heart-rate BPM. Non-null implies a paired Watch → HR + CAL columns show. */
+  /** Live heart-rate BPM from a Watch, AirPods or another sensor. Non-null → HR column. */
   heartRate?: number | null;
-  /** Live active energy (kcal) a Watch is burning; shown beside HR. */
+  /** Live active calories (Watch, phone session or bodyweight estimate).
+   *  Non-null → CAL column, with or without HR. Never shown as 0 or "—". */
   activeCal?: number | null;
+  /** The CAL value is the bodyweight estimate: " est." follows it. */
+  calEstimated?: boolean;
   /**
    * With 2+ profiles, whose workout this is (#117, P5): the status line
    * becomes chip + first name + `· STARTED 18:02`, not pressable. Omitted
@@ -131,13 +135,16 @@ export function WorkoutHeader({
   onDiscard,
   heartRate,
   activeCal,
+  calEstimated,
   who,
 }: Props) {
   useThemed();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  // A Watch feeding live HR is the signal a Watch is connected; HR + CAL ride
-  // in the data strip (mono label + tabular value) instead of tinted chips.
-  const watchConnected = heartRate != null;
+  // HR and CAL are independent columns in the data strip (mono label +
+  // tabular value): HR when a sensor streams it, CAL whenever there is a
+  // value, even without HR (the bodyweight estimate). CAL is always last.
+  const hrShown = heartRate != null;
+  const kcal = activeCal != null ? formatKcal(activeCal) : null;
 
   return (
     <View style={[styles.header, { paddingTop: topInset }]}>
@@ -204,20 +211,42 @@ export function WorkoutHeader({
           <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statLabel}>{t('workoutHeader.sets')}</Text>
           <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statValue}>{sets}</Text>
         </View>
-        {watchConnected && (
-          <>
-            <View style={styles.statHr}>
-              <View style={styles.hrLabelRow}>
-                <PulsingHeart size={9} />
-                <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statLabel}>{t('workoutHeader.hr')}</Text>
-              </View>
-              <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statValue}>{String(heartRate)}</Text>
+        {hrShown && (
+          <View
+            style={styles.statHr}
+            accessible
+            accessibilityLabel={t('workoutHeader.hrA11y', { bpm: String(heartRate) })}
+          >
+            <View style={styles.hrLabelRow}>
+              <PulsingHeart size={9} />
+              <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statLabel}>{t('workoutHeader.hr')}</Text>
             </View>
-            <View style={styles.statCal}>
+            <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statValue}>{String(heartRate)}</Text>
+          </View>
+        )}
+        {kcal != null && (
+          <View
+            style={[styles.statCal, { flex: calColumnFlex(hrShown, !!calEstimated) }]}
+            accessible
+            accessibilityLabel={t(calEstimated ? 'workoutHeader.calA11yEstimated' : 'workoutHeader.calA11y', { kcal })}
+          >
+            <View style={styles.hrLabelRow}>
+              <FlameIcon size={9} color={color.accent} />
               <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statLabel}>{t('workoutHeader.cal')}</Text>
-              <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statValue}>{String(activeCal ?? 0)}</Text>
             </View>
-          </>
+            <Text
+              maxFontSizeMultiplier={textScale.fixed}
+              style={styles.statValue}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {kcal}
+              {calEstimated && (
+                <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statEst}> {t('workoutHeader.est')}</Text>
+              )}
+            </Text>
+          </View>
         )}
       </View>
 
@@ -312,6 +341,9 @@ const styles = themed(() =>
       fontSize: 11,
       color: color.text3,
     },
+    // " est." after an estimated CAL: statUnit's size in text2, since text3 is
+    // too faint for the one word that says the number is a guess.
+    statEst: { fontFamily: font.monoMedium, fontSize: 11, color: color.text2 },
 
     // Confirm-discard sheet
     sheet: {

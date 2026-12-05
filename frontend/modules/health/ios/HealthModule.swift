@@ -220,6 +220,21 @@ public class HealthModule: Module {
       }
     }
 
+    /// `findWorkout`, telling "none" from "could not ask": resolves
+    /// `{ status: "found", ...findWorkout's fields }`, `{ status: "none" }`, or
+    /// `{ status: "failed" }` when HealthKit could not answer (a locked phone).
+    AsyncFunction("lookupWorkout") { (startMs: Double, endMs: Double, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable() else {
+        promise.resolve(["status": "failed"])
+        return
+      }
+      let start = Date(timeIntervalSince1970: startMs / 1000)
+      let end = Date(timeIntervalSince1970: endMs / 1000)
+      Task {
+        promise.resolve(await self.entries.lookup(start: start, end: end).payload)
+      }
+    }
+
     /// Whether iOS lets Ischys write workouts. Write access is the one grant
     /// HealthKit discloses, so false here is a real "no".
     Function("canWriteWorkouts") { () -> Bool in
@@ -546,13 +561,12 @@ public class HealthModule: Module {
       }
     }
 
-    /// Stops the session at endMs, adding `topUpKcal` of flagged estimate
-    /// energy; resolves its totals, or null when none was running.
-    AsyncFunction("stopPhoneSession") { (endMs: Double, topUpKcal: Double, estimated: Bool, promise: Promise) in
+    /// Stops the session at endMs (activity and collection only); resolves its
+    /// totals, or null when none was running.
+    AsyncFunction("stopPhoneSession") { (endMs: Double, promise: Promise) in
       if #available(iOS 26.0, *), let s = self.phoneSession {
         Task {
-          let totals = await s.stop(
-            at: Date(timeIntervalSince1970: endMs / 1000), topUpKcal: topUpKcal, estimated: estimated)
+          let totals = await s.stop(at: Date(timeIntervalSince1970: endMs / 1000))
           promise.resolve(totals)
         }
       } else {
@@ -560,12 +574,13 @@ public class HealthModule: Module {
       }
     }
 
-    /// Saves the stopped session's workout; resolves its UUID, or null when
-    /// nothing was saved — including finishWorkout giving neither a workout nor
-    /// an error, after which JS looks in Health before writing its own.
-    AsyncFunction("savePhoneSession") { (promise: Promise) in
+    /// Saves the stopped session's workout, first adding `topUpKcal` of
+    /// estimate energy (flagged); resolves its UUID, or null when nothing was
+    /// saved — including finishWorkout giving neither a workout nor an error,
+    /// after which JS asks Health before writing its own.
+    AsyncFunction("savePhoneSession") { (topUpKcal: Double, estimated: Bool, promise: Promise) in
       if #available(iOS 26.0, *), let s = self.phoneSession {
-        Task { promise.resolve(await s.save()) }
+        Task { promise.resolve(await s.save(topUpKcal: topUpKcal, estimated: estimated)) }
       } else {
         promise.resolve(nil)
       }

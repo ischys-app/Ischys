@@ -179,10 +179,37 @@ final class WorkoutEntries {
   /// When both halves wrote one — the rare duplicate — the Watch's is the one
   /// returned: it is the recording, and the one that must never be altered.
   func find(start: Date, end: Date) async -> Entry? {
-    var best: Match?
     // An error is "nothing found" here, and deliberately: the finish path asks
     // this before writing, and must write rather than lose a workout.
-    for match in await matches(start: start, end: end) ?? [] {
+    best(of: await matches(start: start, end: end) ?? [])
+  }
+
+  enum Lookup {
+    case found(Entry)
+    case none
+    /// HealthKit could not answer (a locked phone refuses every query).
+    case failed
+
+    var payload: [String: Any] {
+      switch self {
+      case .found(let entry): return entry.payload.merging(["status": "found"]) { a, _ in a }
+      case .none: return ["status": "none"]
+      case .failed: return ["status": "failed"]
+      }
+    }
+  }
+
+  /// `find`, telling "none" from "could not ask". For the one caller for whom
+  /// reading an error as none could write a second entry: a phone workout
+  /// session whose save gave no workout (src/lib/phoneSessionFinish.ts).
+  func lookup(start: Date, end: Date) async -> Lookup {
+    guard let found = await matches(start: start, end: end) else { return .failed }
+    return best(of: found).map { .found($0) } ?? .none
+  }
+
+  private func best(of found: [Match]) -> Entry? {
+    var best: Match?
+    for match in found {
       if let current = best {
         let better =
           current.writer == match.writer

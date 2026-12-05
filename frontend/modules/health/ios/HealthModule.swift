@@ -22,14 +22,27 @@ public class HealthModule: Module {
   /// `let` set in `init`, not a `lazy var`: it is read from the JS thread and
   /// from Tasks, and lazy initialisation is not synchronised.
   private let entries: WorkoutEntries
+  /// The iPhone's own workout session (`PhoneWorkoutSession`, iOS 26+), nil on
+  /// older iOS. Typed `AnyObject` because a stored property cannot name an
+  /// iOS 26 class at a 16.4 deployment target; a `let` for the same reason as
+  /// `entries`.
+  private let phoneSessionBox: AnyObject?
   private var hrQuery: HKQuery?
 
   public required init(appContext: AppContext) {
     let store = HKHealthStore()
     self.store = store
     self.entries = WorkoutEntries(store: store)
+    if #available(iOS 26.0, *) {
+      self.phoneSessionBox = PhoneWorkoutSession(store: store)
+    } else {
+      self.phoneSessionBox = nil
+    }
     super.init(appContext: appContext)
   }
+
+  @available(iOS 26.0, *)
+  private var phoneSession: PhoneWorkoutSession? { phoneSessionBox as? PhoneWorkoutSession }
 
   private var hrType: HKQuantityType? { HKObjectType.quantityType(forIdentifier: .heartRate) }
   private var energyType: HKQuantityType? {
@@ -70,7 +83,9 @@ public class HealthModule: Module {
     // onHeartRate: HealthKit-read live HR (no Watch app). onWatchMetrics: real-time
     // HR/energy streamed from the Ischys Watch app. onWatchAction: a control the
     // user tapped on the Watch (log set, rest, end…), applied by JS.
-    Events("onHeartRate", "onWatchMetrics", "onWatchAction")
+    // onPhoneSessionMetrics: the iPhone's own workout session (iOS 26+), live
+    // builder energy and heart rate, or { failed: true } when the session died.
+    Events("onHeartRate", "onWatchMetrics", "onWatchAction", "onPhoneSessionMetrics")
 
     /// Drains the Watch actions that arrived before JS was listening.
     ///
@@ -134,12 +149,13 @@ public class HealthModule: Module {
     }
 
     /// Saves one strength-training workout spanning [startMs, endMs], optionally
-    /// with the active energy read for that window. JS passes epoch milliseconds.
+    /// with its active energy. JS passes epoch milliseconds. `estimated` marks
+    /// the energy as the bodyweight estimate (`WorkoutEntries.estimatedKey`).
     ///
     /// Resolves the saved HKWorkout's UUID, which is what lets an edit to the
     /// workout's time find this entry again (`replaceWorkout`), or null when
     /// nothing was saved.
-    AsyncFunction("saveWorkout") { (startMs: Double, endMs: Double, energyKcal: Double, promise: Promise) in
+    AsyncFunction("saveWorkout") { (startMs: Double, endMs: Double, energyKcal: Double, estimated: Bool, promise: Promise) in
       guard HKHealthStore.isHealthDataAvailable() else {
         promise.resolve(nil)
         return
@@ -152,7 +168,8 @@ public class HealthModule: Module {
       }
       Task {
         do {
-          let workout = try await self.entries.save(start: start, end: end, energyKcal: energyKcal)
+          let workout = try await self.entries.save(
+            start: start, end: end, energyKcal: energyKcal, estimated: estimated)
           promise.resolve(workout?.uuid.uuidString as Any?)
         } catch {
           promise.reject("E_HEALTH_SAVE", error.localizedDescription)
@@ -293,7 +310,12 @@ public class HealthModule: Module {
 
     /// Aggregates for a finished workout: average and max heart rate (bpm) and
     /// total active energy (kcal) over [startMs, endMs]. Any field is null when
-    /// HealthKit holds no samples for it — i.e. no Watch was recording.
+    /// HealthKit holds no samples for it.
+    ///
+    /// Heart rate counts every source (a Watch, AirPods, any sensor). Energy
+    /// counts only samples recorded on an Apple Watch: the iPhone's own
+    /// step-based Move energy, and a phone workout session's energy, are never
+    /// summed in here, so the phone never copies them back as its own sample.
     AsyncFunction("readWorkoutMetrics") { (startMs: Double, endMs: Double, promise: Promise) in
       guard HKHealthStore.isHealthDataAvailable(), let hrType = self.hrType else {
         promise.resolve(["avgHr": nil, "maxHr": nil, "energyKcal": nil] as [String: Any?])
@@ -326,9 +348,13 @@ public class HealthModule: Module {
 
       if let energyType = self.energyType {
         group.enter()
+        let onWatch = NSCompoundPredicate(andPredicateWithSubpredicates: [
+          predicate,
+          HKQuery.predicateForObjects(withDeviceProperty: HKDevicePropertyKeyModel, allowedValues: ["Watch"]),
+        ])
         let eQuery = HKStatisticsQuery(
           quantityType: energyType,
-          quantitySamplePredicate: predicate,
+          quantitySamplePredicate: onWatch,
           options: .cumulativeSum
         ) { _, stats, _ in
           if let sum = stats?.sumQuantity()?.doubleValue(for: .kilocalorie()) {
@@ -440,6 +466,11 @@ public class HealthModule: Module {
     }
 
     OnCreate {
+      if #available(iOS 26.0, *) {
+        self.phoneSession?.onMetrics = { [weak self] p in
+          DispatchQueue.main.async { self?.sendEvent("onPhoneSessionMetrics", p) }
+        }
+      }
       PhoneConnectivity.shared.onMessage = { [weak self] payload in
         if payload["metrics"] as? Bool == true {
           self?.sendEvent("onWatchMetrics", [
@@ -472,6 +503,85 @@ public class HealthModule: Module {
       config.activityType = .traditionalStrengthTraining
       config.locationType = .indoor
       self.store.startWatchApp(with: config) { _, _ in }
+    }
+
+    /// `startWatchWorkout`, resolving whether the Watch app was launched. False
+    /// (the Watch is out of reach, left at home, or there is none) lets the
+    /// phone start its own session at once instead of waiting 30 s.
+    AsyncFunction("launchWatchWorkout") { (promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable() else {
+        promise.resolve(false)
+        return
+      }
+      let config = HKWorkoutConfiguration()
+      config.activityType = .traditionalStrengthTraining
+      config.locationType = .indoor
+      self.store.startWatchApp(with: config) { success, _ in promise.resolve(success) }
+    }
+
+    // MARK: The iPhone's own workout session (iOS 26+)
+    //
+    // Calories and live heart rate for a phone-only workout (AirPods Pro 3 or
+    // any HealthKit heart-rate sensor). JS decides when; see
+    // src/lib/calorieTracker.ts and finishSync in src/lib/healthSync.ts.
+
+    /// Whether this iPhone can run its own workout session (iOS 26+, Health).
+    Function("phoneSessionSupported") { () -> Bool in
+      guard HKHealthStore.isHealthDataAvailable() else { return false }
+      if #available(iOS 26.0, *) { return self.phoneSession != nil }
+      return false
+    }
+
+    /// Starts (or recovers, or finds running) the session; resolves a
+    /// `PhoneSessionStart` value.
+    AsyncFunction("startPhoneSession") { (startMs: Double, promise: Promise) in
+      guard HKHealthStore.isHealthDataAvailable() else {
+        promise.resolve("unsupported")
+        return
+      }
+      if #available(iOS 26.0, *), let s = self.phoneSession {
+        Task { promise.resolve(await s.start(at: Date(timeIntervalSince1970: startMs / 1000))) }
+      } else {
+        promise.resolve("unsupported")
+      }
+    }
+
+    /// Stops the session at endMs, adding `topUpKcal` of flagged estimate
+    /// energy; resolves its totals, or null when none was running.
+    AsyncFunction("stopPhoneSession") { (endMs: Double, topUpKcal: Double, estimated: Bool, promise: Promise) in
+      if #available(iOS 26.0, *), let s = self.phoneSession {
+        Task {
+          let totals = await s.stop(
+            at: Date(timeIntervalSince1970: endMs / 1000), topUpKcal: topUpKcal, estimated: estimated)
+          promise.resolve(totals)
+        }
+      } else {
+        promise.resolve(nil)
+      }
+    }
+
+    /// Saves the stopped session's workout; resolves its UUID, or null when
+    /// nothing was saved — including finishWorkout giving neither a workout nor
+    /// an error, after which JS looks in Health before writing its own.
+    AsyncFunction("savePhoneSession") { (promise: Promise) in
+      if #available(iOS 26.0, *), let s = self.phoneSession {
+        Task { promise.resolve(await s.save()) }
+      } else {
+        promise.resolve(nil)
+      }
+    }
+
+    /// Throws the session away (and a recoverable orphan from an earlier
+    /// launch). Nothing reaches Health.
+    AsyncFunction("discardPhoneSession") { (promise: Promise) in
+      if #available(iOS 26.0, *), let s = self.phoneSession {
+        Task {
+          await s.discard()
+          promise.resolve(nil)
+        }
+      } else {
+        promise.resolve(nil)
+      }
     }
 
     /// Ends the Watch session when the user finishes/discards on the phone.

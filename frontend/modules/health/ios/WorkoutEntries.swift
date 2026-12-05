@@ -62,6 +62,10 @@ final class WorkoutEntries {
   /// What lets a replace that was cut short be recognised and finished later.
   static let replacesKey = "IschysReplacesWorkoutUUID"
 
+  /// On an energy sample and its workout: the energy is the bodyweight
+  /// estimate (src/domain/calorieEstimate.ts), not a measurement. Value 1.
+  static let estimatedKey = "ischys_estimated"
+
   private let store: HKHealthStore
 
   init(store: HKHealthStore) {
@@ -118,10 +122,13 @@ final class WorkoutEntries {
   /// energy for that window when there is any. Returns nil when HealthKit
   /// finished without producing a workout.
   ///
+  /// `estimated` marks the energy as the bodyweight estimate: `estimatedKey`
+  /// goes on the energy sample and on the workout.
+  ///
   /// `replacing` is set only by `replace`: the entry this one stands in for,
   /// recorded in its metadata. A finished workout's entry carries none.
   func save(
-    start: Date, end: Date, energyKcal: Double, replacing: UUID? = nil
+    start: Date, end: Date, energyKcal: Double, estimated: Bool = false, replacing: UUID? = nil
   ) async throws -> HKWorkout? {
     let config = HKWorkoutConfiguration()
     // Traditional = weights/machines (what Ischys logs). Functional would be
@@ -131,16 +138,21 @@ final class WorkoutEntries {
     let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
     try await builder.beginCollection(at: start)
 
-    // Attach energy the Watch measured, so Fitness shows calories rather than a
-    // blank. Nothing is fabricated — energyKcal is a HealthKit sum, and a zero
-    // (no Watch) simply adds no sample. A sample that cannot be added is not a
-    // reason to lose the workout.
+    // Attach the workout's energy, so Fitness shows calories rather than a
+    // blank: what the Watch measured, or the bodyweight estimate, flagged as
+    // such (`estimatedKey`) so it is never passed off as a measurement. A zero
+    // adds no sample. A sample that cannot be added is not a reason to lose
+    // the workout.
     if energyKcal > 0, let energyType {
       let quantity = HKQuantity(unit: .kilocalorie(), doubleValue: energyKcal)
       let sample = HKCumulativeQuantitySample(
-        type: energyType, quantity: quantity, start: start, end: end
+        type: energyType, quantity: quantity, start: start, end: end,
+        metadata: estimated ? [Self.estimatedKey: 1] : nil
       )
       try? await builder.addSamples([sample])
+    }
+    if estimated {
+      try? await builder.addMetadata([Self.estimatedKey: 1])
     }
 
     // Only bookkeeping for a later replace, so, like the energy, failing to
@@ -372,8 +384,11 @@ final class WorkoutEntries {
     // the samples about to be deleted, so the energy is never dropped with them.
     let energy = statisticsEnergy(of: old) ?? Self.totalKcal(of: oldEnergy)
 
+    // An estimate stays marked as one when the entry moves.
+    let estimated = (old.metadata?[Self.estimatedKey] as? NSNumber)?.boolValue ?? false
     guard
-      let new = try? await save(start: start, end: end, energyKcal: energy, replacing: old.uuid)
+      let new = try? await save(
+        start: start, end: end, energyKcal: energy, estimated: estimated, replacing: old.uuid)
     else { return .failed }
 
     do {

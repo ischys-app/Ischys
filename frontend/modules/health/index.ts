@@ -1,6 +1,11 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 import * as WearLink from '../wear-link';
+import type {
+  PhoneSessionMetrics,
+  PhoneSessionStart,
+  PhoneSessionTotals,
+} from '../../src/lib/calorieTracker';
 import type { OwnRemovalStatus } from '../../src/lib/lateWatchSave';
 import type { WatchHandoff } from '../../src/lib/watchFinish';
 
@@ -63,8 +68,14 @@ type HealthNativeModule = {
   openSettings?(): boolean;
   openProviderListing?(): boolean;
   /** `startedAt`/`endedAt` are epoch ms; `energyKcal` 0 to attach no energy. */
+  /** `estimated`: the energy is the bodyweight estimate (flagged in HealthKit). */
   /** Resolves the saved HKWorkout's UUID. (A module from before #90: a boolean.) */
-  saveWorkout(startedAt: number, endedAt: number, energyKcal: number): Promise<string | boolean | null>;
+  saveWorkout(
+    startedAt: number,
+    endedAt: number,
+    energyKcal: number,
+    estimated: boolean,
+  ): Promise<string | boolean | null>;
   hasWorkout(startedAt: number, endedAt: number): Promise<boolean>;
   findWorkout?(startedAt: number, endedAt: number): Promise<Record<string, unknown> | null>;
   canWriteWorkouts?(): boolean;
@@ -79,13 +90,19 @@ type HealthNativeModule = {
   startHeartRateUpdates(): void;
   stopHeartRateUpdates(): void;
   startWatchWorkout(): void;
+  launchWatchWorkout?(): Promise<boolean>;
+  phoneSessionSupported?(): boolean;
+  startPhoneSession?(startedAtMs: number): Promise<string>;
+  stopPhoneSession?(endedAtMs: number, topUpKcal: number, estimated: boolean): Promise<Record<string, unknown> | null>;
+  savePhoneSession?(): Promise<string | null>;
+  discardPhoneSession?(): Promise<void>;
   stopWatchWorkout(discard: boolean): void;
   endWatchWorkout?(fallbackDiscard: boolean): Promise<string>;
   updateWatchState(state: Record<string, unknown>): void;
   consumeWatchActions?(): Promise<Record<string, unknown>[]>;
   readBodyMeasurements?(): Promise<Record<string, { value: number; measuredAt: number; uuid: string }>>;
   addListener(
-    event: 'onHeartRate' | 'onWatchMetrics' | 'onWatchAction',
+    event: 'onHeartRate' | 'onWatchMetrics' | 'onWatchAction' | 'onPhoneSessionMetrics',
     listener: (e: any) => void,
   ): { remove(): void };
 };
@@ -176,8 +193,10 @@ export const requestAuthorization = async (): Promise<boolean> =>
 
 /**
  * Saves a finished workout to Apple Health as a strength-training HKWorkout,
- * attaching `energyKcal` when a Watch measured it (pass 0 for none). `saved` is
- * false when Health is unavailable or the range is bad.
+ * attaching `energyKcal` (pass 0 for none): what a Watch measured, or the
+ * bodyweight estimate with `estimated` true, which HealthKit then carries as
+ * `ischys_estimated` (Health Connect has no such metadata; Android ignores it).
+ * `saved` is false when Health is unavailable or the range is bad.
  *
  * `uuid` is the new entry's, kept so an edit to the workout's time can find it
  * again. Null with `saved` true only on a native module from before #90, which
@@ -187,9 +206,10 @@ export const saveWorkout = async (
   startedAt: number,
   endedAt: number,
   energyKcal = 0,
+  estimated = false,
 ): Promise<{ saved: boolean; uuid: string | null }> => {
   if (!native) return { saved: false, uuid: null };
-  const result = await native.saveWorkout(startedAt, endedAt, energyKcal);
+  const result = await native.saveWorkout(startedAt, endedAt, energyKcal, estimated);
   if (typeof result === 'string' && result.length > 0) return { saved: true, uuid: result };
   return { saved: result === true, uuid: null };
 };
@@ -471,6 +491,132 @@ export const watchNeedsHealth = (): boolean => !WearLink.handlesWatch;
  */
 export const startWatchWorkout = (): void =>
   WearLink.handlesWatch ? WearLink.startWorkout() : native?.startWatchWorkout();
+
+/**
+ * `startWatchWorkout`, answering whether the Watch app was launched. False when
+ * the launch failed (Watch out of reach or left at home), so the phone can
+ * start its own session at once instead of waiting 30 s. On Wear (which has no
+ * launch answer) and on an older native module, true after the plain start:
+ * the 30 s wait then decides.
+ */
+export const launchWatchWorkout = async (): Promise<boolean> => {
+  try {
+    if (WearLink.handlesWatch) {
+      WearLink.startWorkout();
+      return true;
+    }
+    if (typeof native?.launchWatchWorkout === 'function') return (await native.launchWatchWorkout()) === true;
+    native?.startWatchWorkout();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export type { PhoneSessionMetrics, PhoneSessionStart, PhoneSessionTotals };
+
+const PHONE_SESSION_STARTS: readonly PhoneSessionStart[] = ['started', 'recovered', 'running', 'failed', 'unsupported'];
+
+const finiteOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/**
+ * Whether this iPhone can run its own workout session for calories and live
+ * heart rate (iOS 26+). False off iOS and on an older native module.
+ */
+export const phoneSessionSupported = (): boolean => {
+  if (!native || typeof native.phoneSessionSupported !== 'function') return false;
+  try {
+    return native.phoneSessionSupported() === true;
+  } catch {
+    return false;
+  }
+};
+
+/** Starts the iPhone's own workout session (see lib/calorieTracker.ts). Never rejects. */
+export const startPhoneSession = async (startedAtMs: number): Promise<PhoneSessionStart> => {
+  if (!native || typeof native.startPhoneSession !== 'function') return 'unsupported';
+  try {
+    const r = await native.startPhoneSession(startedAtMs);
+    return (PHONE_SESSION_STARTS as readonly string[]).includes(r) ? (r as PhoneSessionStart) : 'failed';
+  } catch {
+    return 'failed';
+  }
+};
+
+/**
+ * Stops the session at `endedAtMs`, adding `topUpKcal` of flagged estimate
+ * energy, and resolves its totals; null when none was running. Never rejects.
+ */
+export const stopPhoneSession = async (
+  endedAtMs: number,
+  topUpKcal: number,
+  estimated: boolean,
+): Promise<PhoneSessionTotals | null> => {
+  if (!native || typeof native.stopPhoneSession !== 'function') return null;
+  try {
+    const t = await native.stopPhoneSession(endedAtMs, Math.max(0, topUpKcal || 0), estimated);
+    if (!t) return null;
+    return {
+      kcal: Math.max(0, finiteOrNull(t.kcal) ?? 0),
+      avgHr: finiteOrNull(t.avgHr),
+      maxHr: finiteOrNull(t.maxHr),
+      lastHrAtMs: finiteOrNull(t.lastHrAtMs),
+    };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Saves the stopped session's workout to Health; its UUID, or null when
+ * nothing was saved (finishWorkout's nil workout + nil error included: the
+ * caller looks in Health before writing its own). Never rejects.
+ */
+export const savePhoneSession = async (): Promise<string | null> => {
+  if (!native || typeof native.savePhoneSession !== 'function') return null;
+  try {
+    const uuid = await native.savePhoneSession();
+    return typeof uuid === 'string' && uuid.length > 0 ? uuid : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Throws the session away, and any orphan left by an earlier launch. Never rejects. */
+export const discardPhoneSession = async (): Promise<void> => {
+  if (!native || typeof native.discardPhoneSession !== 'function') return;
+  try {
+    await native.discardPhoneSession();
+  } catch {
+    // Nothing to do: a session that could not be discarded was never saved.
+  }
+};
+
+/** Subscribe to the phone session's live energy and heart rate. */
+export const addPhoneSessionListener = (fn: (m: PhoneSessionMetrics) => void): { remove(): void } => {
+  if (!native) return { remove: () => {} };
+  try {
+    return subscribePhoneSession(fn);
+  } catch {
+    return { remove: () => {} };
+  }
+};
+
+const subscribePhoneSession = (fn: (m: PhoneSessionMetrics) => void): { remove(): void } => {
+  if (!native) return { remove: () => {} };
+  return native.addListener('onPhoneSessionMetrics', (e: Record<string, unknown> | null) => {
+    if (!e) return;
+    if (e.failed === true) {
+      fn({ kcal: 0, bpm: null, hrAtMs: null, failed: true });
+      return;
+    }
+    fn({
+      kcal: Math.max(0, finiteOrNull(e.kcal) ?? 0),
+      bpm: finiteOrNull(e.bpm),
+      hrAtMs: finiteOrNull(e.hrAtMs),
+    });
+  });
+};
 
 /**
  * Ends the Watch session (WatchConnectivity). Harmless if none is running.

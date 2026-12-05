@@ -200,8 +200,13 @@ class HealthModule : Module() {
      * record's id — what lets an edit to the workout's time find it again — or
      * null when nothing was saved. Rejects when Health Connect refused the
      * write, which includes the user not having allowed it.
+     *
+     * `estimated` (the energy is the bodyweight estimate) is accepted and
+     * ignored: Health Connect has no custom metadata, and the energy record is
+     * already `Metadata.manualEntry`, which is the honest recording method for
+     * an estimate.
      */
-    AsyncFunction("saveWorkout") Coroutine { startMs: Double, endMs: Double, energyKcal: Double ->
+    AsyncFunction("saveWorkout") Coroutine { startMs: Double, endMs: Double, energyKcal: Double, estimated: Boolean ->
       val entries = entries() ?: return@Coroutine null
       val start = Instant.ofEpochMilli(startMs.toLong())
       val end = Instant.ofEpochMilli(endMs.toLong())

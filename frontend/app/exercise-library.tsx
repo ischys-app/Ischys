@@ -598,7 +598,12 @@ function ExerciseRow({
       activeScale={0.985}
       onPress={selectable ? onToggle : openDetail}
       onLongPress={onToggleFavourite}
-      delayLongPress={500}
+      // Press-in waits 100ms: a scroll that starts on a row takes the touch
+      // before then, so the rows under the thumb don't flash and shrink. A
+      // quicker tap still shows its press on release. The long-press timer
+      // counts from touch-down, the delay included: 400 + 100 keeps it at 500.
+      unstable_pressDelay={100}
+      delayLongPress={400}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       style={[

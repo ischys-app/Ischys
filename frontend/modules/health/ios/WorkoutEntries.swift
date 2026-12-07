@@ -62,6 +62,10 @@ final class WorkoutEntries {
   /// What lets a replace that was cut short be recognised and finished later.
   static let replacesKey = "IschysReplacesWorkoutUUID"
 
+  /// On an energy sample and its workout: the energy is the bodyweight
+  /// estimate (src/domain/calorieEstimate.ts), not a measurement. Value 1.
+  static let estimatedKey = "ischys_estimated"
+
   private let store: HKHealthStore
 
   init(store: HKHealthStore) {
@@ -118,10 +122,13 @@ final class WorkoutEntries {
   /// energy for that window when there is any. Returns nil when HealthKit
   /// finished without producing a workout.
   ///
+  /// `estimated` marks the energy as the bodyweight estimate: `estimatedKey`
+  /// goes on the energy sample and on the workout.
+  ///
   /// `replacing` is set only by `replace`: the entry this one stands in for,
   /// recorded in its metadata. A finished workout's entry carries none.
   func save(
-    start: Date, end: Date, energyKcal: Double, replacing: UUID? = nil
+    start: Date, end: Date, energyKcal: Double, estimated: Bool = false, replacing: UUID? = nil
   ) async throws -> HKWorkout? {
     let config = HKWorkoutConfiguration()
     // Traditional = weights/machines (what Ischys logs). Functional would be
@@ -131,16 +138,21 @@ final class WorkoutEntries {
     let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
     try await builder.beginCollection(at: start)
 
-    // Attach energy the Watch measured, so Fitness shows calories rather than a
-    // blank. Nothing is fabricated — energyKcal is a HealthKit sum, and a zero
-    // (no Watch) simply adds no sample. A sample that cannot be added is not a
-    // reason to lose the workout.
+    // Attach the workout's energy, so Fitness shows calories rather than a
+    // blank: what the Watch measured, or the bodyweight estimate, flagged as
+    // such (`estimatedKey`) so it is never passed off as a measurement. A zero
+    // adds no sample. A sample that cannot be added is not a reason to lose
+    // the workout.
     if energyKcal > 0, let energyType {
       let quantity = HKQuantity(unit: .kilocalorie(), doubleValue: energyKcal)
       let sample = HKCumulativeQuantitySample(
-        type: energyType, quantity: quantity, start: start, end: end
+        type: energyType, quantity: quantity, start: start, end: end,
+        metadata: estimated ? [Self.estimatedKey: 1] : nil
       )
       try? await builder.addSamples([sample])
+    }
+    if estimated {
+      try? await builder.addMetadata([Self.estimatedKey: 1])
     }
 
     // Only bookkeeping for a later replace, so, like the energy, failing to
@@ -167,10 +179,37 @@ final class WorkoutEntries {
   /// When both halves wrote one — the rare duplicate — the Watch's is the one
   /// returned: it is the recording, and the one that must never be altered.
   func find(start: Date, end: Date) async -> Entry? {
-    var best: Match?
     // An error is "nothing found" here, and deliberately: the finish path asks
     // this before writing, and must write rather than lose a workout.
-    for match in await matches(start: start, end: end) ?? [] {
+    best(of: await matches(start: start, end: end) ?? [])
+  }
+
+  enum Lookup {
+    case found(Entry)
+    case none
+    /// HealthKit could not answer (a locked phone refuses every query).
+    case failed
+
+    var payload: [String: Any] {
+      switch self {
+      case .found(let entry): return entry.payload.merging(["status": "found"]) { a, _ in a }
+      case .none: return ["status": "none"]
+      case .failed: return ["status": "failed"]
+      }
+    }
+  }
+
+  /// `find`, telling "none" from "could not ask". For the one caller for whom
+  /// reading an error as none could write a second entry: a phone workout
+  /// session whose save gave no workout (src/lib/phoneSessionFinish.ts).
+  func lookup(start: Date, end: Date) async -> Lookup {
+    guard let found = await matches(start: start, end: end) else { return .failed }
+    return best(of: found).map { .found($0) } ?? .none
+  }
+
+  private func best(of found: [Match]) -> Entry? {
+    var best: Match?
+    for match in found {
       if let current = best {
         let better =
           current.writer == match.writer
@@ -296,6 +335,36 @@ final class WorkoutEntries {
     return await discard(phoneEntry) ? .removed(recording.workout.uuid) : .failed
   }
 
+  enum OwnRemovalOutcome: String {
+    /// The phone's entry was deleted.
+    case removed
+    /// Health answered, and has no such entry any more.
+    case missing
+    /// The entry is not one the phone wrote. Nothing was done to it.
+    case notOurs
+    /// Nothing changed: the query or the delete did not go through (a locked
+    /// phone refuses both).
+    case failed
+
+    var payload: [String: Any] { ["status": rawValue] }
+  }
+
+  /// Deletes the entry the PHONE wrote, `uuid`, because the Watch has told the
+  /// phone it saved its own recording of the same workout (#167; see
+  /// src/lib/lateWatchSave.ts, which decides that it is the same workout).
+  ///
+  /// Unlike `removeIfWatchRecorded` this does not look for the recording in
+  /// Health, so it needs no read access: an app always sees, and may delete,
+  /// what it wrote itself. Anything written on the Watch is never touched.
+  func removeOwn(uuid: UUID) async -> OwnRemovalOutcome {
+    guard let stored = await workouts(matching: HKQuery.predicateForObject(with: uuid)) else {
+      return .failed
+    }
+    guard let entry = stored.first else { return .missing }
+    guard writer(of: entry) == .phone else { return .notOurs }
+    return await discard(entry) ? .removed : .failed
+  }
+
   // MARK: Replacing
 
   /// Gives an entry the PHONE wrote a new start and end: HealthKit samples
@@ -342,8 +411,11 @@ final class WorkoutEntries {
     // the samples about to be deleted, so the energy is never dropped with them.
     let energy = statisticsEnergy(of: old) ?? Self.totalKcal(of: oldEnergy)
 
+    // An estimate stays marked as one when the entry moves.
+    let estimated = (old.metadata?[Self.estimatedKey] as? NSNumber)?.boolValue ?? false
     guard
-      let new = try? await save(start: start, end: end, energyKcal: energy, replacing: old.uuid)
+      let new = try? await save(
+        start: start, end: end, energyKcal: energy, estimated: estimated, replacing: old.uuid)
     else { return .failed }
 
     do {

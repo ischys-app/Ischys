@@ -353,3 +353,12 @@ export function prMetricLabel(metric: RecordMetric): string {
       return metric;
   }
 }
+
+/** The merged exercise keeps a star if the survivor or any discarded exercise had one. */
+export function favouriteAfterMerge(
+  survivorId: string,
+  loserIds: readonly string[],
+  favourites: ReadonlySet<string>,
+): boolean {
+  return favourites.has(survivorId) || loserIds.some((id) => favourites.has(id));
+}

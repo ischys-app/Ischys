@@ -32,7 +32,16 @@ import type {
 import { getWorkout, saveAsRoutine } from '../../src/api/workouts';
 import { deleteRoutine, getRoutine, updateRoutine } from '../../src/api/routines';
 import { parseServerDate } from '../../src/lib/serverTime';
-import { CheckIcon, PencilIcon, ReorderArrowsIcon, StarIcon } from '../../src/components/icons';
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  FlameIcon,
+  PencilIcon,
+  ReorderArrowsIcon,
+  StarIcon,
+} from '../../src/components/icons';
+import { formatKcal, showSetBodyweightLink } from '../../src/lib/calorieDisplay';
+import { getBodyweightKg } from '../../src/lib/bodyweight';
 import { PressableScale } from '../../src/components/PressableScale';
 import { ShareWorkoutSheet } from '../../src/components/ShareWorkoutSheet';
 import { buildRoutineDiff } from '../../src/domain/routineDiff';
@@ -202,6 +211,26 @@ export default function WorkoutSummary() {
     void maybeRequestReviewAfterFinish(workoutId);
   }, [justFinished, workoutId]);
 
+  // Bodyweight, for the "Set your bodyweight" link a just-finished workout
+  // with no calories gets. Undefined until read, so the link never flashes.
+  // Read again on every focus: the link leads to Settings, and once a
+  // bodyweight is set there it must be gone when the user comes back.
+  const [bodyweightKg, setBodyweightKgState] = useState<number | null | undefined>(undefined);
+  useFocusEffect(
+    useCallback(() => {
+      if (!justFinished) return;
+      let cancelled = false;
+      void getBodyweightKg()
+        .catch(() => null)
+        .then((kg) => {
+          if (!cancelled) setBodyweightKgState(kg);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [justFinished]),
+  );
+
   const [summary, setSummary] = useState<WorkoutSummaryOut | null>(() =>
     workoutId ? getSummary(workoutId) : null,
   );
@@ -242,7 +271,9 @@ export default function WorkoutSummary() {
       if (!workoutId) return;
       if (summary) {
         const cached = getSummary(workoutId);
-        if (cached && cached !== summary) setSummary(cached);
+        // Gone: an exercise edit or merge dropped it (its names were stale).
+        // Null hands over to the fallback, which reads the workout as it is.
+        if (cached !== summary) setSummary(cached);
         return;
       }
       let cancelled = false;
@@ -559,6 +590,47 @@ export default function WorkoutSummary() {
             <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statValue}>{workout.total_sets}</Text>
           </View>
         </View>
+
+        {/* ACTIVE CALORIES */}
+        {workout.active_kcal != null ? (
+          <View
+            style={styles.kcalCard}
+            accessible
+            accessibilityLabel={t(workout.kcal_estimated ? 'summary.calA11yEstimated' : 'summary.calA11y', {
+              kcal: formatKcal(workout.active_kcal),
+            })}
+          >
+            <View style={styles.kcalMain}>
+              <View style={styles.kcalLabelRow}>
+                <FlameIcon size={9} color={color.accent} />
+                <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statLabel}>{t('summary.statCalories')}</Text>
+              </View>
+              <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statValue}>
+                {formatKcal(workout.active_kcal)}
+                <Text maxFontSizeMultiplier={textScale.fixed} style={styles.statUnit}> {t('summary.kcal')}</Text>
+                {workout.kcal_estimated && (
+                  <Text maxFontSizeMultiplier={textScale.fixed} style={styles.kcalEst}> {t('workoutHeader.est')}</Text>
+                )}
+              </Text>
+            </View>
+            {workout.kcal_estimated && (
+              <Text maxFontSizeMultiplier={textScale.fixed} style={styles.kcalNote} numberOfLines={2}>
+                {t('summary.caloriesEstimatedNote')}
+              </Text>
+            )}
+          </View>
+        ) : bodyweightKg !== undefined &&
+          showSetBodyweightLink({ activeKcal: workout.active_kcal, justFinished, bodyweightKg }) ? (
+          <Pressable
+            accessibilityRole="link"
+            style={styles.bwLink}
+            onPress={() => router.push('/settings?focus=bodyweight')}
+          >
+            <FlameIcon size={14} color={color.text3} />
+            <Text maxFontSizeMultiplier={textScale.control} style={styles.bwLinkText}>{t('summary.setBodyweight')}</Text>
+            <ChevronRightIcon size={12} strokeWidth={2.4} color={color.accent} />
+          </Pressable>
+        ) : null}
 
         {/* PR BANNER */}
         {prs.length > 0 && (
@@ -999,6 +1071,42 @@ const styles = themed(() =>
       fontSize: 11,
       color: color.text3,
     },
+
+    // ACTIVE CALORIES: a full-width statCell, under the grid.
+    kcalCard: {
+      backgroundColor: color.surface1,
+      borderWidth: 1,
+      borderColor: color.border,
+      borderRadius: 14,
+      paddingVertical: 14,
+      paddingHorizontal: 12,
+      marginBottom: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    kcalMain: { flex: 1, gap: 6 },
+    kcalLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    // " est.": statUnit's size in text2, legible where text3 is too faint.
+    kcalEst: { fontFamily: font.monoMedium, fontSize: 11, color: color.text2 },
+    kcalNote: {
+      fontFamily: font.monoRegular,
+      fontSize: 11,
+      lineHeight: 16,
+      color: color.text3,
+      textAlign: 'right',
+      maxWidth: 150,
+    },
+    bwLink: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 2,
+      marginTop: -6,
+      marginBottom: 8,
+    },
+    bwLinkText: { flex: 1, fontFamily: font.titleSemi, fontSize: 13.5, color: color.accent },
 
     // PR BANNER
     prBanner: {

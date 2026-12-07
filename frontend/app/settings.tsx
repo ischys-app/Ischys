@@ -3,7 +3,7 @@
  * about links. Pushed onto the root Stack from Profile.
  * Source of truth: export/ischys-app/Settings.dc.html.
  */
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -212,6 +212,8 @@ export default function Settings() {
   const insets = useSafeAreaInsets();
 
   const [settings, setSettings] = useState<SettingsOut>(DEFAULT_SETTINGS);
+  // The unit the bodyweight sheet shows comes from here.
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [dupCount, setDupCount] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -221,12 +223,20 @@ export default function Settings() {
   const [bwKg, setBwKg] = useState<number | null>(null);
   const [bwOpen, setBwOpen] = useState(false);
   const [bwInput, setBwInput] = useState('');
+  // `/settings?focus=bodyweight` (the Summary's "Set your bodyweight" link)
+  // opens straight into the bodyweight sheet, once the stored (or just synced
+  // from Health) value and the unit are read: opened blank, a Save would
+  // clear it.
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const [bwLoaded, setBwLoaded] = useState(false);
+  const bwFocusDone = useRef(false);
   useEffect(() => {
     void (async () => {
       // With Health connected, take the weight from there rather than making the
       // user retype what Health already knows. No-op when it isn't connected.
-      await syncBodyweightFromHealth();
-      setBwKg(await getBodyweightKg());
+      await syncBodyweightFromHealth().catch(() => {});
+      setBwKg(await getBodyweightKg().catch(() => null));
+      setBwLoaded(true);
     })();
   }, []);
 
@@ -257,6 +267,9 @@ export default function Settings() {
       })
       .catch(() => {
         // Stick with the sensible defaults.
+      })
+      .finally(() => {
+        if (!cancelled) setSettingsLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -324,6 +337,12 @@ export default function Settings() {
     setBwInput(bwDisplay != null ? String(bwDisplay) : '');
     setBwOpen(true);
   };
+  useEffect(() => {
+    if (focus !== 'bodyweight' || !bwLoaded || !settingsLoaded || bwFocusDone.current) return;
+    bwFocusDone.current = true;
+    setBwInput(bwDisplay != null ? String(bwDisplay) : '');
+    setBwOpen(true);
+  }, [focus, bwLoaded, settingsLoaded, bwDisplay]);
   const saveBw = async () => {
     const trimmed = bwInput.trim();
     if (trimmed === '') {

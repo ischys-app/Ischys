@@ -57,6 +57,7 @@ export const DEVICE_KEYS: readonly string[] = [
   'ischys.healthRecv.readEnergy',
   'ischys.healthRecv.readBody',
   'ischys.healthWrite.status',
+  'ischys.healthLateWatchSaves',
 ];
 
 /** The keys to re-create: the phone's, then each profile's own. No repeats. */

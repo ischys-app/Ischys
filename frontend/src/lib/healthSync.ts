@@ -14,12 +14,13 @@ import * as Health from '../../modules/health';
 import { getDashboard, listWorkouts } from '../api/workouts';
 import {
   getWorkoutHealthEntry,
+  healthEntriesSince,
   healthEntryHeldByAnother,
   recordedHealthUuids,
   recentWorkoutSpans,
   setWorkoutHealthEntry,
 } from '../data/healthEntryRepo';
-import { writeHeartRate } from '../data/workoutsRepo';
+import { setWorkoutCalories, writeHeartRate } from '../data/workoutsRepo';
 import { deviceDb } from '../db/client';
 import {
   duplicateCheckFor,
@@ -39,9 +40,28 @@ import {
 import { activeProfile, isOwnerActive, onProfileSwitch } from './activeProfile';
 import { acceptsWatchMessage, createInFlight } from './ownerHealthGate';
 import { recordReadReceipt } from './healthReceipts';
-import { setBodyweightKg } from './bodyweight';
-import { watchMayHaveSaved, watchSaveWaitMs } from './watchFinish';
+import { getBodyweightKg, setBodyweightKg } from './bodyweight';
+import { healthEnergy, storedCalories } from '../domain/calorieSelection';
+import { parseIosMajor, type SourceEnv } from './calorieSource';
+import { createCalorieTracker, type CalorieFinish } from './calorieTracker';
+import { phoneEntryWrite } from './phoneSessionFinish';
+import {
+  phoneFinishFallback,
+  phoneFinishPlan,
+  watchMayHaveSaved,
+  watchSaveWaitMs,
+  type WatchHandoff,
+} from './watchFinish';
 import { createWatchSaveLog } from './watchSave';
+import {
+  afterOwnRemoval,
+  freshLateSaves,
+  lateSaveStep,
+  parseLateSaves,
+  rememberLateSave,
+  watchSaveFrom,
+  type LateSave,
+} from './lateWatchSave';
 import { buildOffWatchState } from './watchState';
 import { profileNameLabel } from '../i18n/defaultLabels';
 import {
@@ -65,6 +85,9 @@ export const HEALTH_KEYS = {
   readHR: 'ischys.healthPref.readHR',
   readBody: 'ischys.healthPref.readBody',
   readEnergy: 'ischys.healthPref.readEnergy',
+  /** Watch saves kept until a phone copy of the same workout is dealt with
+   *  (#167; lateWatchSave.ts). The device's, like the Health entries. */
+  lateWatchSaves: 'ischys.healthLateWatchSaves',
 } as const;
 
 /** True when Health exists on this device: HealthKit, or Health Connect. */
@@ -130,6 +153,7 @@ export function ensureWatchSaveListener(): void {
     // finish begun before the switch is still waiting on it.
     if (!acceptsWatchMessage(isOwnerActive(), ownerFinishes.pending())) return;
     watchSaves.note(a);
+    noteLateWatchSave(a, Date.now());
     noteWearSession(a);
   });
 }
@@ -226,10 +250,23 @@ export async function syncFinishedWorkout(
    *  the phone writes carries the energy (`noteWearSession` has stored the
    *  heart rate by then, connected to Health or not). */
   wearWasActive = false,
+  /** For a finish started on the phone: what the Watch said when it was told
+   *  to stop (`endWatchForPhoneFinish`). It decides who writes, in place of
+   *  `watchWasActive` and `watchAwaitsOutcome`. */
+  phoneHandoff?: Promise<WatchHandoff>,
+  /** What `endWorkoutCalories` gave for this workout, when it was tracked:
+   *  the finish reading and the stopped phone session's totals. The session
+   *  is saved only where the phone writes the entry, and discarded on every
+   *  other path, so it never makes a second entry. */
+  calories?: CalorieFinish,
 ): Promise<void> {
   // Health is the phone owner's only (#117): a client's workout must never
   // land in the owner's Health data or rings.
-  if (!isOwnerActive()) return;
+  if (!isOwnerActive()) {
+    // There is no session for another profile, but one must never outlive this.
+    dropWorkoutCalories(calories);
+    return;
+  }
   // Counted as running until it ends, so a switch to someone else's profile
   // meanwhile still lets the Watch's answers through to it.
   return ownerFinishes.run(() =>
@@ -241,6 +278,8 @@ export async function syncFinishedWorkout(
       finishBeganAtMs,
       watchAwaitsOutcome,
       wearWasActive,
+      phoneHandoff,
+      calories,
     ),
   );
 }
@@ -254,7 +293,14 @@ async function finishSync(
   finishBeganAtMs: number,
   watchAwaitsOutcome: boolean,
   wearWasActive: boolean,
+  phoneHandoff: Promise<WatchHandoff> | undefined,
+  calories: CalorieFinish | undefined,
 ): Promise<void> {
+  // Whether the phone session (if any) was saved, or tried to be. Every path
+  // that leaves it unsaved, early returns and failures included, discards it
+  // (the `finally`): never left running, never saved where the phone does not
+  // write.
+  let sessionSettled = false;
   try {
     // Before anything else, and whether or not Health is connected: the
     // numbers arrive about now and must not be missed.
@@ -263,17 +309,32 @@ async function finishSync(
     // Begin listening for the Watch's save confirmation immediately, before any
     // await, so a fast confirmation can't slip past while we read prefs/metrics.
     const finishedAt = finishBeganAtMs;
-    // Not only a Watch this finish saw recording: an installed Watch app may
-    // have been, unseen, and will save its own copy (#167).
-    const watchMaySave = watchMayHaveSaved({
-      seenRecording: watchWasActive,
-      ios: Platform.OS === 'ios',
-      watchAppInstalled: Health.isWatchAppInstalled(),
-    });
     let watchSavePromise: Promise<boolean> = Promise.resolve(false);
-    if (watchMaySave) {
+    // Whether to look again later for a Watch recording beside an entry the
+    // phone writes below.
+    let recheck = false;
+    if (phoneHandoff) {
+      // Finished on the phone: the Watch has said, or been told, whether it
+      // saves (`endWatchForPhoneFinish`). Exactly one of the two writes, and
+      // nothing here depends on being able to read the Watch's workouts.
       ensureWatchSaveListener();
-      watchSavePromise = watchSaves.wait(finishedAt, watchSaveWaitMs(watchAwaitsOutcome));
+      watchSavePromise = phoneHandoff.then((handoff) => {
+        const plan = phoneFinishPlan(handoff);
+        recheck = plan.recheck;
+        return plan.waitMs == null ? false : watchSaves.wait(finishedAt, plan.waitMs);
+      });
+    } else {
+      // Not only a Watch this finish saw recording: an installed Watch app may
+      // have been, unseen, and will save its own copy (#167).
+      recheck = watchMayHaveSaved({
+        seenRecording: watchWasActive,
+        ios: Platform.OS === 'ios',
+        watchAppInstalled: Health.isWatchAppInstalled(),
+      });
+      if (recheck) {
+        ensureWatchSaveListener();
+        watchSavePromise = watchSaves.wait(finishedAt, watchSaveWaitMs(watchAwaitsOutcome));
+      }
     }
 
     const [connected, writePref, hrPref] = await Promise.all([
@@ -301,6 +362,29 @@ async function finishSync(
       await recordReadReceipt('readEnergy', `${Math.round(metrics.energyKcal)} cal`);
     }
 
+    // Energy a Watch measured for this workout: on iOS the read above counts
+    // Watch samples only; on Android only what the Wear session sent, never
+    // another app's Health Connect energy over the window.
+    const measuredKcal =
+      Platform.OS === 'ios' ? metrics.energyKcal : (wearSession?.energyKcal ?? null);
+    const energy = healthEnergy(measuredKcal, calories?.reading ?? null);
+
+    // The value finishWorkout stored, refined: a Watch's total replaces it; a
+    // measured phone reading takes the session's final total. Whether or not
+    // writing is on, like the heart rate below.
+    const phoneFinal = calories?.phoneTotals
+      ? ((await calories.phoneTotals.catch(() => null))?.kcal ?? null)
+      : null;
+    const refined = storedCalories({
+      finish: calories?.reading ?? null,
+      watchKcal: measuredKcal,
+      phoneFinalKcal: phoneFinal,
+    });
+    if (refined && workoutId) await setWorkoutCalories(workoutId, refined, deviceDb).catch(() => {});
+    if (phoneFinal != null && phoneFinal > 0 && calories?.reading && !calories.reading.estimated) {
+      await recordReadReceipt('readEnergy', `${Math.round(phoneFinal)} cal`);
+    }
+
     if (prefOn(writePref)) {
       // The Watch owns the write only when it confirms it saved. If it was
       // recording but never confirms (auth failure, crash, an odd end), waiting
@@ -321,21 +405,39 @@ async function finishSync(
       // does not depend on the recording having synced to this phone yet, which
       // can lag the confirmation. So Health is asked only when that is missing.
       const watchUuid = watchSaved ? watchSaves.uuid : null;
-      const found =
+      let found =
         watchSaved && watchUuid ? null : await Health.findWorkout(startedAtMs, endedAtMs);
-      // A write Health refuses outright rejects (on Android that includes the
-      // user not allowing it). It must not skip the heart-rate upload below.
-      const phoneSaved =
-        watchSaved || found
-          ? null
-          : await Health.saveWorkout(startedAtMs, endedAtMs, metrics.energyKcal ?? 0).catch(
-              () => null,
-            );
+      let phoneSaved: { saved: boolean; uuid: string | null } | null = null;
+      if (!(watchSaved || found)) {
+        // The phone writes (sessionDisposition 'save'): through its own workout
+        // session when one ran, which then asks Health again before any
+        // fallback write (phoneSessionFinish.ts), else the plain write. A write
+        // Health refuses outright rejects (on Android that includes the user
+        // not allowing it); it must not skip the heart-rate upload below. The
+        // session's entry is written on the iPhone, so it is the phone's to
+        // every #167 backstop, exactly like a plain write.
+        const topUp = calories?.topUp ?? { kcal: 0, estimated: false };
+        const written = await phoneEntryWrite({
+          phoneTotals: calories?.phoneTotals ?? null,
+          savePhoneSession: () => Health.savePhoneSession(topUp.kcal, topUp.estimated),
+          lookup: () => Health.lookupWorkout(startedAtMs, endedAtMs),
+          // After a session its own samples are already in Health: the entry
+          // then carries only the estimate's top-up, so energy is not doubled.
+          saveWorkout: (afterSession) =>
+            afterSession
+              ? Health.saveWorkout(startedAtMs, endedAtMs, topUp.kcal, topUp.estimated)
+              : Health.saveWorkout(startedAtMs, endedAtMs, energy.kcal, energy.estimated),
+          wait: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+        });
+        sessionSettled = written.sessionSettled;
+        found = written.found ?? found;
+        phoneSaved = written.phoneSaved;
+      }
       const entry = entryAtFinish({ watchConfirmed: watchSaved, watchUuid, found, phoneSaved });
       // The phone wrote its own entry although the Watch was recording: the
       // recording is likely on its way over. Look again once it has had time
       // to arrive, and take the phone's copy back if it has (#167).
-      if (watchMaySave && entry?.writer === 'phone') {
+      if (recheck && entry?.writer === 'phone') {
         setTimeout(() => void removeWatchDuplicates({ force: true }), DUPLICATE_RECHECK_AFTER_FINISH_MS);
       }
       if (entry) {
@@ -343,6 +445,9 @@ async function finishSync(
         // an entry to move and whether it is Ischys's to move. Failing to
         // record it only means it is looked up later instead.
         if (workoutId) await setWorkoutHealthEntry(workoutId, entry, deviceDb).catch(() => {});
+        // The Watch's save may have been heard already, too late for the wait
+        // above: that makes this entry a second one, and it is taken back.
+        if (entry.writer === 'phone') void settleLateWatchSaves();
         await SecureStore.setItemAsync(HEALTH_KEYS.lastSync, new Date().toISOString());
         const prev = Number(await SecureStore.getItemAsync(HEALTH_KEYS.written)) || 0;
         await SecureStore.setItemAsync(HEALTH_KEYS.written, String(prev + 1));
@@ -371,6 +476,9 @@ async function finishSync(
     }
   } catch {
     // A Health failure must not break finishing a workout.
+  } finally {
+    if (calories && !sessionSettled) dropWorkoutCalories(calories);
+    else if (calories) workoutCalories.settled(calories);
   }
 }
 
@@ -606,6 +714,110 @@ async function sweepWatchDuplicates(now: number): Promise<boolean> {
   }
 }
 
+// --- a Watch save heard after the phone wrote (#167) ---------------------------
+
+/**
+ * Keeps a Watch save that says when its recording ran, and deals with it
+ * (`settleLateWatchSaves`). Every save is kept, not only one heard after the
+ * phone wrote: which came first is not known here, and a save whose workout
+ * the Watch's entry is already recorded on is simply dropped.
+ */
+function noteLateWatchSave(a: Health.WatchAction, heardAt: number): void {
+  if (Platform.OS !== 'ios') return;
+  const save = watchSaveFrom(a, heardAt);
+  if (!save) return;
+  void inTurn(async () => {
+    try {
+      const kept = parseLateSaves(await SecureStore.getItemAsync(HEALTH_KEYS.lateWatchSaves));
+      await SecureStore.setItemAsync(
+        HEALTH_KEYS.lateWatchSaves,
+        JSON.stringify(rememberLateSave(kept, save, Date.now())),
+      );
+    } catch {
+      // Unstorable: dealt with now if it can be, and otherwise lost, which
+      // leaves the second entry there was before.
+    }
+  }).then(() => settleLateWatchSaves(save));
+}
+
+/**
+ * Takes back the phone's own Health entry for each workout the Watch has said
+ * it saved a recording of, so the workout is listed once (#167). Needs only
+ * write access: an app may delete what it wrote itself. Which workout a save
+ * is about is decided in lateWatchSave.ts, and nothing else is ever touched.
+ *
+ * Runs when a save is heard, when a finish has written the phone's entry, and
+ * at launch and on coming to the foreground: a locked phone's Health refuses
+ * the delete, and the save is kept to try again. Takes its turn with the edit
+ * path and the duplicate sweep, which read and write the same record. Never
+ * throws.
+ *
+ * `unstored`: a save that could not be stored, to deal with all the same.
+ */
+export function settleLateWatchSaves(unstored?: LateSave): Promise<void> {
+  if (Platform.OS !== 'ios' || !Health.isAvailable()) return Promise.resolve();
+  return inTurn(() => settleLateSaves(unstored));
+}
+
+async function settleLateSaves(unstored?: LateSave): Promise<void> {
+  try {
+    const now = Date.now();
+    let stored: LateSave[] = [];
+    let readable = true;
+    try {
+      stored = parseLateSaves(await SecureStore.getItemAsync(HEALTH_KEYS.lateWatchSaves));
+    } catch {
+      readable = false;
+    }
+    const saves = freshLateSaves(stored, now);
+    if (unstored && !saves.some((s) => s.uuid === unstored.uuid)) saves.push(unstored);
+    if (saves.length === 0) {
+      if (readable && stored.length > 0) await SecureStore.deleteItemAsync(HEALTH_KEYS.lateWatchSaves);
+      return;
+    }
+    // A day before the earliest recording: a workout starts before its Watch
+    // recording does, though never by that much.
+    const since = Math.min(...saves.map((s) => s.startedAt)) - 86_400_000;
+    const workouts = await healthEntriesSince(since, deviceDb);
+    const left: LateSave[] = [];
+    let healthAnswers = true;
+    for (const save of saves) {
+      const step = healthAnswers ? lateSaveStep(save, workouts) : ({ kind: 'wait' } as const);
+      if (step.kind === 'settled') continue;
+      if (step.kind === 'wait') {
+        left.push(save);
+        continue;
+      }
+      const { entry, done } = afterOwnRemoval(await Health.removeOwnWorkout(step.uuid), save.uuid);
+      if (!done) {
+        // A locked phone refuses every delete: the rest wait as well.
+        healthAnswers = false;
+        left.push(save);
+        continue;
+      }
+      const workout = workouts.find((w) => w.id === step.workoutId);
+      const next =
+        entry === 'keepAsWatch'
+          ? workout?.entry
+            ? { ...workout.entry, writer: 'watch' as const }
+            : null
+          : entry;
+      if (next) {
+        await setWorkoutHealthEntry(step.workoutId, next, deviceDb);
+        if (workout) workout.entry = next;
+      }
+    }
+    if (!readable) return;
+    if (left.length === 0) {
+      if (stored.length > 0) await SecureStore.deleteItemAsync(HEALTH_KEYS.lateWatchSaves);
+    } else {
+      await SecureStore.setItemAsync(HEALTH_KEYS.lateWatchSaves, JSON.stringify(left));
+    }
+  } catch {
+    // Kept, and tried again on the next foreground.
+  }
+}
+
 /**
  * Refresh the stored bodyweight from Apple Health, when the user connected it.
  *
@@ -657,11 +869,15 @@ export async function readBodyweightFromHealth(): Promise<number | null> {
  * Starts the Watch's workout session (launching the Ischys Watch app) so heart
  * rate flows without the user touching the Watch — but only when they connected
  * Health and left HR reading on. Best-effort and silent with no Watch.
+ *
+ * Resolves 'skipped' when it did not try, else whether the launch went
+ * through: the calorie tracker starts the phone's own session at once on a
+ * failed launch instead of waiting for the Watch.
  */
-export async function startWatchSession(): Promise<void> {
+export async function startWatchSession(): Promise<'launched' | 'failed' | 'skipped'> {
   // The Watch records the owner's workouts only (#117).
-  if (!isOwnerActive()) return;
-  if (!Health.isWatchAvailable()) return;
+  if (!isOwnerActive()) return 'skipped';
+  if (!Health.isWatchAvailable()) return 'skipped';
   // A Wear OS watch streams over its own link, so it does not wait on a
   // Health Connect connection the way the Apple Watch waits on HealthKit.
   if (Health.watchNeedsHealth()) {
@@ -675,11 +891,117 @@ export async function startWatchSession(): Promise<void> {
     } catch {
       // Unreadable (a phone locked since it started): no session rather than
       // a rejection nobody awaits. The Watch can still start one itself.
-      return;
+      return 'skipped';
     }
-    if (connected !== '1' || !prefOn(hrPref)) return;
+    if (connected !== '1' || !prefOn(hrPref)) return 'skipped';
   }
-  Health.startWatchWorkout();
+  return (await Health.launchWatchWorkout()) ? 'launched' : 'failed';
+}
+
+// --- active calories for the workout in progress ------------------------------
+
+/**
+ * The calorie tracker for the workout in progress (calorieTracker.ts). One per
+ * app: only one workout runs at a time, and a running workout blocks a profile
+ * switch, so it holds nothing across one.
+ */
+export const workoutCalories = createCalorieTracker({
+  now: () => Date.now(),
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  phone: {
+    start: (at) => Health.startPhoneSession(at),
+    stop: (end) => Health.stopPhoneSession(end),
+    discard: () => Health.discardPhoneSession(),
+  },
+});
+
+let calorieFeedsOn = false;
+
+/**
+ * Ends the calorie tracking of `workoutId` at its finish (once its write has
+ * succeeded). Undefined when the tracker did not hold it (a relaunch): any
+ * orphan phone session is then discarded, so the plain write stays the
+ * phone's only writer. A returned finish MUST go to `syncFinishedWorkout`
+ * (which saves or discards its stopped session) or to `dropWorkoutCalories`.
+ */
+export function endWorkoutCalories(workoutId: string, endedAtMs: number): CalorieFinish | undefined {
+  return workoutCalories.finishFor(workoutId, endedAtMs);
+}
+
+/** A discarded workout: its phone session, and any orphan, is thrown away. */
+export function discardWorkoutCalories(workoutId: string): void {
+  workoutCalories.discardFor(workoutId);
+}
+
+/** Discards a finish's stopped phone session that will not be saved. */
+export function dropWorkoutCalories(calories: CalorieFinish | undefined): void {
+  if (!calories) return;
+  if (!calories.phoneTotals) {
+    workoutCalories.settled(calories);
+    return;
+  }
+  void calories.phoneTotals
+    .then(() => Health.discardPhoneSession())
+    .finally(() => workoutCalories.settled(calories));
+}
+
+/**
+ * Starts tracking a workout's calories, and launches the Watch's session (in
+ * place of `startWatchSession`). Idempotent for the workout already tracked,
+ * so a screen remount neither starts a second phone session nor loses state.
+ *
+ * The phone's own session needs Health writable by the same three checks as
+ * `endWatchForPhoneFinish`'s `phoneWillWrite`: whenever a phone session
+ * exists, a Watch that cannot answer at the finish is queued a discard, never
+ * a stop. Unreadable settings count as not connected (estimate only).
+ */
+export async function beginWorkoutCalories(workoutId: string, startedAtMs: number): Promise<void> {
+  // At once, before any await: a finish or discard meanwhile then closes it,
+  // and the begin below starts nothing for a workout that is over.
+  workoutCalories.claim(workoutId);
+  const watchLaunch = startWatchSession().catch(() => 'failed' as const);
+  if (!calorieFeedsOn) {
+    calorieFeedsOn = true;
+    onWatchMetrics((m) => workoutCalories.noteWatchMetrics(m));
+    Health.addPhoneSessionListener((m) => workoutCalories.notePhoneMetrics(m));
+  }
+  let connected: string | null = null;
+  let writePref: string | null = '0';
+  let hrPref: string | null = '0';
+  try {
+    [connected, writePref, hrPref] = await Promise.all([
+      SecureStore.getItemAsync(HEALTH_KEYS.connected),
+      SecureStore.getItemAsync(HEALTH_KEYS.writeWorkouts),
+      SecureStore.getItemAsync(HEALTH_KEYS.readHR),
+    ]);
+  } catch {
+    connected = null;
+  }
+  const bodyweightKg = await getBodyweightKg().catch(() => null);
+  const owner = isOwnerActive();
+  const ios = Platform.OS === 'ios';
+  const env: SourceEnv = {
+    platform: ios ? 'ios' : Platform.OS === 'android' ? 'android' : 'other',
+    iosMajor: ios ? parseIosMajor(Platform.Version) : null,
+    phoneSessionSupported: Health.phoneSessionSupported(),
+    owner,
+    healthWritable:
+      owner &&
+      Health.isAvailable() &&
+      connected === '1' &&
+      prefOn(writePref) &&
+      Health.canWriteWorkouts(),
+    watchAppInstalled: ios && Health.isWatchAppInstalled(),
+  };
+  workoutCalories.begin({
+    workoutId,
+    startedAtMs,
+    bodyweightKg,
+    env,
+    readHr: owner && connected === '1' && prefOn(hrPref),
+    watchLaunch,
+  });
 }
 
 /**
@@ -689,6 +1011,38 @@ export async function startWatchSession(): Promise<void> {
  */
 export function stopWatchSession(opts?: { discard?: boolean }): void {
   if (Health.isWatchAvailable()) Health.stopWatchWorkout(opts?.discard ?? false);
+}
+
+/**
+ * Ends the Watch session for a finish started on the phone, and settles which
+ * of the two writes the workout to Health, so that exactly one does (#167).
+ *
+ * A reachable Watch answers whether it is saving its recording; if it is, the
+ * phone leaves the entry to it. One that cannot answer now is queued a
+ * discard when the phone is going to write the entry itself, and a stop
+ * otherwise (Health not connected here, writing off or not allowed, or
+ * someone else's profile active), so its recording is the only entry.
+ *
+ * Call it where `stopWatchSession` was called, and hand the promise to
+ * `syncFinishedWorkout`. Never rejects.
+ */
+export function endWatchForPhoneFinish(): Promise<WatchHandoff> {
+  if (!Health.isWatchAvailable()) return Promise.resolve('none');
+  return (async () => {
+    let phoneWillWrite = false;
+    try {
+      if (isOwnerActive() && Health.isAvailable()) {
+        const [connected, writePref] = await Promise.all([
+          SecureStore.getItemAsync(HEALTH_KEYS.connected),
+          SecureStore.getItemAsync(HEALTH_KEYS.writeWorkouts),
+        ]);
+        phoneWillWrite = connected === '1' && prefOn(writePref) && Health.canWriteWorkouts();
+      }
+    } catch {
+      // Unreadable: the Watch keeps its recording, as it always did.
+    }
+    return Health.endWatchWorkout(phoneFinishFallback(phoneWillWrite));
+  })();
 }
 
 /**
@@ -778,6 +1132,7 @@ export async function consumeWatchActions(): Promise<{
   // The switch refuses while a workout runs, so no owner finish is lost.
   const actions = isOwnerActive() ? drained : [];
   watchSaves.noteDrained(actions, heardAt);
+  for (const a of actions) noteLateWatchSave(a, heardAt);
   // A Wear OS watch's numbers for a session that ended with the app closed.
   for (const a of actions) noteWearSession(a);
   return { actions, heardAt };

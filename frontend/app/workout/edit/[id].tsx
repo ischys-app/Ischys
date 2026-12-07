@@ -37,6 +37,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { ExerciseOut } from '../../../src/api/types';
+import { getExercise } from '../../../src/api/workouts';
 import { PressableScale } from '../../../src/components/PressableScale';
 import { ChevronDownIcon, PlusIcon } from '../../../src/components/icons';
 import {
@@ -91,6 +92,7 @@ import {
   removeExercise,
   removeSet,
   reorderExercises,
+  refreshExerciseInfo,
   replaceExercise,
   setWhen,
   toggleSetDone,
@@ -102,6 +104,7 @@ import {
 import { haptics } from '../../../src/lib/haptics';
 import { loadHealthEditState, syncEditedWorkout } from '../../../src/lib/healthSync';
 import { takePendingSelection } from '../../../src/lib/pendingSelection';
+import { freshSelected } from '../../../src/lib/pickerSelection';
 import { getWeightUnit } from '../../../src/lib/weightUnit';
 import { color, font, themed } from '../../../src/theme/tokens';
 import { useThemed } from '../../../src/theme/ThemeProvider';
@@ -371,6 +374,14 @@ export default function EditWorkout() {
       if (firstFocus.current) {
         firstFocus.current = false;
         return;
+      }
+      // An exercise may have been edited from the library (Detail, then
+      // Edit): show the cards' exercises as they now are.
+      const ids = new Set(latest.current.session?.exercises.map((e) => e.exerciseCatalogId) ?? []);
+      if (ids.size) {
+        void freshSelected(ids, [], (id) => getExercise(id).catch(() => null)).then((fresh) =>
+          edit((s) => refreshExerciseInfo(s, fresh)),
+        );
       }
       if (!picked || picked.length === 0) return;
       if (target) {

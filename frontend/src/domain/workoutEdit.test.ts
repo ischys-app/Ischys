@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import type { PRSession } from './records.ts';
 import {
+  refreshExerciseInfo,
   activeExercises,
   addExercise,
   addSet,
@@ -1073,4 +1074,25 @@ test('+load keeps its stored kilograms in lb, and zero or negative loads take no
   assert.deepEqual(buildPlan(s).updatedSets, [{ id: 'd1', reps: 9 }]);
   s = editSetWeight(s, 'we-dip', 'd1', '+22.05');
   assert.deepEqual(buildPlan(s).updatedSets, [{ id: 'd1', reps: 9 }]);
+});
+
+// --- an exercise edited from the library while this screen was open ----------
+
+test('refreshExerciseInfo shows the exercise as it now is', () => {
+  const s = openEditSession(workout([oEx('a', [oSet('s1', 50, 5)]), oEx('b', [oSet('s2', 50, 5)])]), 'kg');
+  const next = refreshExerciseInfo(
+    s,
+    new Map([['a', { id: 'a', name: 'Renamed', initials: 'RE', equipment: 'barbell', kind: 'weighted' as const }]]),
+  );
+  assert.equal(next.exercises[0].name, 'Renamed');
+  assert.equal(next.exercises[0].initials, 'RE');
+  assert.equal(next.exercises[0].equipment, 'barbell');
+  assert.equal(next.exercises[0].sets, s.exercises[0].sets);
+  assert.equal(next.exercises[1], s.exercises[1]);
+});
+
+test('refreshExerciseInfo returns the same session when nothing changed', () => {
+  const s = openEditSession(workout([oEx('a', [oSet('s1', 50, 5)])]), 'kg');
+  const same = { id: 'a', name: 'a', initials: 'A', equipment: 'dumbbell', kind: 'weighted' as const };
+  assert.equal(refreshExerciseInfo(s, new Map([['a', { ...same, initials: s.exercises[0].initials }]])), s);
 });

@@ -1,6 +1,14 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 import * as WearLink from '../wear-link';
+import type {
+  PhoneSessionMetrics,
+  PhoneSessionStart,
+  PhoneSessionTotals,
+} from '../../src/lib/calorieTracker';
+import type { OwnRemovalStatus } from '../../src/lib/lateWatchSave';
+import type { EntryLookup } from '../../src/lib/phoneSessionFinish';
+import type { WatchHandoff } from '../../src/lib/watchFinish';
 
 /** Aggregates over a workout's window. A field is null when no Watch recorded it. */
 export type WorkoutMetrics = {
@@ -61,14 +69,22 @@ type HealthNativeModule = {
   openSettings?(): boolean;
   openProviderListing?(): boolean;
   /** `startedAt`/`endedAt` are epoch ms; `energyKcal` 0 to attach no energy. */
+  /** `estimated`: the energy is the bodyweight estimate (flagged in HealthKit). */
   /** Resolves the saved HKWorkout's UUID. (A module from before #90: a boolean.) */
-  saveWorkout(startedAt: number, endedAt: number, energyKcal: number): Promise<string | boolean | null>;
+  saveWorkout(
+    startedAt: number,
+    endedAt: number,
+    energyKcal: number,
+    estimated: boolean,
+  ): Promise<string | boolean | null>;
   hasWorkout(startedAt: number, endedAt: number): Promise<boolean>;
   findWorkout?(startedAt: number, endedAt: number): Promise<Record<string, unknown> | null>;
+  lookupWorkout?(startedAt: number, endedAt: number): Promise<Record<string, unknown>>;
   canWriteWorkouts?(): boolean;
   replaceWorkout?(uuid: string, startedAt: number, endedAt: number): Promise<Record<string, unknown>>;
   removeIfWatchRecorded?(uuid: string, excluding: string[]): Promise<Record<string, unknown>>;
   phoneWorkoutEntries?(sinceMs: number): Promise<string[] | null>;
+  removeOwnWorkout?(uuid: string): Promise<Record<string, unknown>>;
   shouldRequestAuthorization?(): Promise<boolean>;
   isWatchAppInstalled?(): boolean;
   readWorkoutMetrics(startedAt: number, endedAt: number): Promise<WorkoutMetrics>;
@@ -76,12 +92,19 @@ type HealthNativeModule = {
   startHeartRateUpdates(): void;
   stopHeartRateUpdates(): void;
   startWatchWorkout(): void;
+  launchWatchWorkout?(): Promise<boolean>;
+  phoneSessionSupported?(): boolean;
+  startPhoneSession?(startedAtMs: number): Promise<string>;
+  stopPhoneSession?(endedAtMs: number): Promise<Record<string, unknown> | null>;
+  savePhoneSession?(topUpKcal: number, estimated: boolean): Promise<string | null>;
+  discardPhoneSession?(): Promise<void>;
   stopWatchWorkout(discard: boolean): void;
+  endWatchWorkout?(fallbackDiscard: boolean): Promise<string>;
   updateWatchState(state: Record<string, unknown>): void;
   consumeWatchActions?(): Promise<Record<string, unknown>[]>;
   readBodyMeasurements?(): Promise<Record<string, { value: number; measuredAt: number; uuid: string }>>;
   addListener(
-    event: 'onHeartRate' | 'onWatchMetrics' | 'onWatchAction',
+    event: 'onHeartRate' | 'onWatchMetrics' | 'onWatchAction' | 'onPhoneSessionMetrics',
     listener: (e: any) => void,
   ): { remove(): void };
 };
@@ -172,8 +195,10 @@ export const requestAuthorization = async (): Promise<boolean> =>
 
 /**
  * Saves a finished workout to Apple Health as a strength-training HKWorkout,
- * attaching `energyKcal` when a Watch measured it (pass 0 for none). `saved` is
- * false when Health is unavailable or the range is bad.
+ * attaching `energyKcal` (pass 0 for none): what a Watch measured, or the
+ * bodyweight estimate with `estimated` true, which HealthKit then carries as
+ * `ischys_estimated` (Health Connect has no such metadata; Android ignores it).
+ * `saved` is false when Health is unavailable or the range is bad.
  *
  * `uuid` is the new entry's, kept so an edit to the workout's time can find it
  * again. Null with `saved` true only on a native module from before #90, which
@@ -183,9 +208,10 @@ export const saveWorkout = async (
   startedAt: number,
   endedAt: number,
   energyKcal = 0,
+  estimated = false,
 ): Promise<{ saved: boolean; uuid: string | null }> => {
   if (!native) return { saved: false, uuid: null };
-  const result = await native.saveWorkout(startedAt, endedAt, energyKcal);
+  const result = await native.saveWorkout(startedAt, endedAt, energyKcal, estimated);
   if (typeof result === 'string' && result.length > 0) return { saved: true, uuid: result };
   return { saved: result === true, uuid: null };
 };
@@ -221,19 +247,48 @@ export const findWorkout = async (
 ): Promise<FoundWorkout | null> => {
   if (!native || typeof native.findWorkout !== 'function') return null;
   try {
-    const found = await native.findWorkout(startedAt, endedAt);
-    if (!found || typeof found.uuid !== 'string') return null;
-    if (found.writer !== 'phone' && found.writer !== 'watch') return null;
-    return {
-      uuid: found.uuid,
-      startedAt: Number(found.startedAt),
-      endedAt: Number(found.endedAt),
-      energyKcal: Number(found.energyKcal) || 0,
-      writer: found.writer,
-      bundleId: typeof found.bundleId === 'string' ? found.bundleId : '',
-    };
+    return toFoundWorkout(await native.findWorkout(startedAt, endedAt));
   } catch {
     return null;
+  }
+};
+
+const toFoundWorkout = (found: Record<string, unknown> | null | undefined): FoundWorkout | null => {
+  if (!found || typeof found.uuid !== 'string') return null;
+  if (found.writer !== 'phone' && found.writer !== 'watch') return null;
+  return {
+    uuid: found.uuid,
+    startedAt: Number(found.startedAt),
+    endedAt: Number(found.endedAt),
+    energyKcal: Number(found.energyKcal) || 0,
+    writer: found.writer,
+    bundleId: typeof found.bundleId === 'string' ? found.bundleId : '',
+  };
+};
+
+/**
+ * `findWorkout`, telling "none" from "could not ask" (`failed`: HealthKit
+ * refuses queries while the phone is locked). For the one place where reading
+ * an error as "none" could write a second entry: after a phone session's save
+ * gave no workout (phoneSessionFinish.ts). An older native module answers as
+ * `findWorkout` does.
+ */
+export const lookupWorkout = async (
+  startedAt: number,
+  endedAt: number,
+): Promise<EntryLookup<FoundWorkout>> => {
+  if (!native) return { status: 'failed' };
+  try {
+    if (typeof native.lookupWorkout !== 'function') {
+      const found = await findWorkout(startedAt, endedAt);
+      return found ? { status: 'found', found } : { status: 'none' };
+    }
+    const r = await native.lookupWorkout(startedAt, endedAt);
+    if (r?.status === 'none') return { status: 'none' };
+    const found = r?.status === 'found' ? toFoundWorkout(r) : null;
+    return found ? { status: 'found', found } : { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
   }
 };
 
@@ -361,6 +416,28 @@ export const removeIfWatchRecorded = async (
   }
 };
 
+/**
+ * Deletes the entry the PHONE wrote, `uuid`, once the Watch has said it saved
+ * its own recording of the same workout (#167; src/lib/lateWatchSave.ts).
+ * Needs write access only. An entry the Watch wrote is never touched
+ * (`notOurs`). iOS only: anywhere else, or on an older native module, it is
+ * `unavailable`. Never throws.
+ */
+export const removeOwnWorkout = async (uuid: string): Promise<OwnRemovalStatus> => {
+  if (!native || typeof native.removeOwnWorkout !== 'function') return 'unavailable';
+  try {
+    const status = (await native.removeOwnWorkout(uuid))?.status;
+    return status === 'removed' ||
+      status === 'missing' ||
+      status === 'notOurs' ||
+      status === 'unavailable'
+      ? status
+      : 'failed';
+  } catch {
+    return 'failed';
+  }
+};
+
 /** Avg/max HR and energy a Watch recorded for [startedAt, endedAt]. */
 export const readWorkoutMetrics = async (
   startedAt: number,
@@ -447,12 +524,182 @@ export const startWatchWorkout = (): void =>
   WearLink.handlesWatch ? WearLink.startWorkout() : native?.startWatchWorkout();
 
 /**
+ * `startWatchWorkout`, answering whether the Watch app was launched. False when
+ * the launch failed (Watch out of reach or left at home), so the phone can
+ * start its own session at once instead of waiting 30 s. On Wear (which has no
+ * launch answer) and on an older native module, true after the plain start:
+ * the 30 s wait then decides.
+ */
+export const launchWatchWorkout = async (): Promise<boolean> => {
+  try {
+    if (WearLink.handlesWatch) {
+      WearLink.startWorkout();
+      return true;
+    }
+    if (typeof native?.launchWatchWorkout === 'function') return (await native.launchWatchWorkout()) === true;
+    native?.startWatchWorkout();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export type { PhoneSessionMetrics, PhoneSessionStart, PhoneSessionTotals };
+
+const PHONE_SESSION_STARTS: readonly PhoneSessionStart[] = ['started', 'recovered', 'running', 'failed', 'unsupported'];
+
+const finiteOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+// The session calls run one at a time, in the order made: a discard of one
+// workout's session and the start of the next must not interleave natively.
+let phoneSessionTurn: Promise<unknown> = Promise.resolve();
+const inPhoneSessionTurn = <T>(job: () => Promise<T>): Promise<T> => {
+  const run = phoneSessionTurn.then(job, job);
+  phoneSessionTurn = run.catch(() => {});
+  return run;
+};
+
+/**
+ * Whether this iPhone can run its own workout session for calories and live
+ * heart rate (iOS 26+). False off iOS and on an older native module.
+ */
+export const phoneSessionSupported = (): boolean => {
+  if (!native || typeof native.phoneSessionSupported !== 'function') return false;
+  try {
+    return native.phoneSessionSupported() === true;
+  } catch {
+    return false;
+  }
+};
+
+/** Starts the iPhone's own workout session (see lib/calorieTracker.ts). Never rejects. */
+export const startPhoneSession = async (startedAtMs: number): Promise<PhoneSessionStart> => {
+  const start = native?.startPhoneSession;
+  if (!native || typeof start !== 'function') return 'unsupported';
+  try {
+    const r = await inPhoneSessionTurn(() => start.call(native, startedAtMs));
+    return (PHONE_SESSION_STARTS as readonly string[]).includes(r) ? (r as PhoneSessionStart) : 'failed';
+  } catch {
+    return 'failed';
+  }
+};
+
+/**
+ * Stops the session at `endedAtMs` (activity and collection; nothing more is
+ * written) and resolves its totals; null when none was running. Never rejects.
+ */
+export const stopPhoneSession = async (endedAtMs: number): Promise<PhoneSessionTotals | null> => {
+  const stop = native?.stopPhoneSession;
+  if (!native || typeof stop !== 'function') return null;
+  try {
+    const t = await inPhoneSessionTurn(() => stop.call(native, endedAtMs));
+    if (!t) return null;
+    return {
+      kcal: Math.max(0, finiteOrNull(t.kcal) ?? 0),
+      avgHr: finiteOrNull(t.avgHr),
+      maxHr: finiteOrNull(t.maxHr),
+      lastHrAtMs: finiteOrNull(t.lastHrAtMs),
+    };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Saves the stopped session's workout to Health, first adding `topUpKcal` of
+ * estimate energy flagged `ischys_estimated` (and the flag on the workout when
+ * `estimated`); its UUID, or null when nothing was saved (finishWorkout's nil
+ * workout + nil error included: the caller looks in Health before writing its
+ * own). Never rejects.
+ */
+export const savePhoneSession = async (topUpKcal: number, estimated: boolean): Promise<string | null> => {
+  const save = native?.savePhoneSession;
+  if (!native || typeof save !== 'function') return null;
+  try {
+    const uuid = await inPhoneSessionTurn(() =>
+      save.call(native, Math.max(0, Number.isFinite(topUpKcal) ? topUpKcal : 0), estimated),
+    );
+    return typeof uuid === 'string' && uuid.length > 0 ? uuid : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Throws the session away, and any orphan left by an earlier launch. Never rejects. */
+export const discardPhoneSession = async (): Promise<void> => {
+  const discard = native?.discardPhoneSession;
+  if (!native || typeof discard !== 'function') return;
+  try {
+    await inPhoneSessionTurn(() => discard.call(native));
+  } catch {
+    // Nothing to do: a session that could not be discarded was never saved.
+  }
+};
+
+/** Subscribe to the phone session's live energy and heart rate. */
+export const addPhoneSessionListener = (fn: (m: PhoneSessionMetrics) => void): { remove(): void } => {
+  if (!native) return { remove: () => {} };
+  try {
+    return subscribePhoneSession(fn);
+  } catch {
+    return { remove: () => {} };
+  }
+};
+
+const subscribePhoneSession = (fn: (m: PhoneSessionMetrics) => void): { remove(): void } => {
+  if (!native) return { remove: () => {} };
+  return native.addListener('onPhoneSessionMetrics', (e: Record<string, unknown> | null) => {
+    if (!e) return;
+    if (e.failed === true) {
+      fn({ kcal: 0, bpm: null, hrAtMs: null, failed: true });
+      return;
+    }
+    fn({
+      kcal: Math.max(0, finiteOrNull(e.kcal) ?? 0),
+      bpm: finiteOrNull(e.bpm),
+      hrAtMs: finiteOrNull(e.hrAtMs),
+    });
+  });
+};
+
+/**
  * Ends the Watch session (WatchConnectivity). Harmless if none is running.
  * `discard: true` tells the Watch to throw its recording away instead of saving
  * it to Health — used when the user discards the workout on the phone.
  */
 export const stopWatchWorkout = (discard = false): void =>
   WearLink.handlesWatch ? WearLink.stopWorkout(discard) : native?.stopWatchWorkout(discard);
+
+/**
+ * Ends the Watch session for a finish started on the phone, and says which of
+ * the two writes the workout to Health (#167; `WatchHandoff` in
+ * src/lib/watchFinish.ts). `fallback`: what a Watch that cannot answer now is
+ * queued, a discard (the phone writes) or a stop (it saves).
+ *
+ * A Wear OS watch saves nothing itself, so there it is told to stop and the
+ * answer is "none". So is it with no native module. An older native module
+ * without the call gets the plain stop, and "watchSaves", which keeps the
+ * old wait-then-write behaviour.
+ */
+export const endWatchWorkout = async (fallback: 'stop' | 'discard'): Promise<WatchHandoff> => {
+  if (WearLink.handlesWatch) {
+    WearLink.stopWorkout(false);
+    return 'none';
+  }
+  if (!native) return 'none';
+  if (typeof native.endWatchWorkout !== 'function') {
+    native.stopWatchWorkout(false);
+    return 'watchSaves';
+  }
+  try {
+    const outcome = await native.endWatchWorkout(fallback === 'discard');
+    return outcome === 'watchSaves' || outcome === 'noSession' || outcome === 'queued'
+      ? outcome
+      : 'none';
+  } catch {
+    return 'queued';
+  }
+};
 
 /** A control the user tapped on the Watch. Applied by the phone (JS is source of truth). */
 export type WatchAction =
@@ -481,8 +728,19 @@ export type WatchAction =
   /**
    * The Watch confirming it saved this session's HKWorkout (see healthSync).
    * `uuid` is that HKWorkout's; absent from a Watch build that predates #90.
+   * `startedAt`/`endedAt` (epoch ms): when the recording ran, so a save heard
+   * after the phone wrote its own entry can be matched to its workout (#167);
+   * absent from older Watch builds.
    */
-  | { action: 'workoutSaved'; uuid?: string }
+  | { action: 'workoutSaved'; uuid?: string; startedAt?: number; endedAt?: number }
+  /**
+   * The Watch saying a save it was meant to make did not happen (too short,
+   * the end never confirmed, or HealthKit refused), so the phone writes the
+   * workout itself without waiting any longer (#167). `sentAt` (epoch ms, the
+   * Watch's clock): a copy queued after the live send failed can arrive much
+   * later, and counts from then; absent from older Watch builds.
+   */
+  | { action: 'workoutSaveFailed'; sentAt?: number }
   /**
    * Wear OS only: what the Watch's session measured, sent once as it ends and
    * is kept (not on a discard). Takes the place of `workoutSaved` there — the

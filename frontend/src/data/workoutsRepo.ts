@@ -653,9 +653,27 @@ export async function writeHeartRate(
     .where(eq(schema.workouts.id, workoutId));
 }
 
+/** Active calories as stored on a workout: the value, and whether it is the estimate. */
+export type StoredCalories = { kcal: number; estimated: boolean };
+
+/**
+ * Stores a workout's active calories through `ex`, like `writeHeartRate`
+ * (healthSync refines the finish value with Health's measured total).
+ */
+export async function setWorkoutCalories(
+  workoutId: string,
+  c: StoredCalories,
+  ex: Executor = db,
+): Promise<void> {
+  await ex
+    .update(schema.workouts)
+    .set({ activeKcal: c.kcal, kcalEstimated: c.estimated ? 1 : 0, updatedAt: nowMs() })
+    .where(eq(schema.workouts.id, workoutId));
+}
+
 // --- Finish (aggregates + PR detection + summary) ---
 
-export async function finishWorkout(wid: string): Promise<WorkoutSummaryOut> {
+export async function finishWorkout(wid: string, calories: StoredCalories | null = null): Promise<WorkoutSummaryOut> {
   // Bodyweight movements count their mover's mass toward volume. Snapshot the
   // current bodyweight onto the workout so its volume is fixed at the mass it was
   // performed at, and use it for this finish's totals + PR recompute.
@@ -719,6 +737,8 @@ export async function finishWorkout(wid: string): Promise<WorkoutSummaryOut> {
         totalVolume: workoutVolume(allSets.map(setLike), currentBw ?? 0, countWarmups),
         totalSets: countWorkingSets(allSets.map(setLike)),
         bodyweightKg: currentBw,
+        activeKcal: calories?.kcal ?? null,
+        kcalEstimated: calories?.estimated ? 1 : 0,
         updatedAt: nowMs(),
       })
       .where(eq(schema.workouts.id, wid));

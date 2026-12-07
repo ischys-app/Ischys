@@ -37,13 +37,18 @@ import { applyPendingCardActions, reconcileCardOnLaunch } from '../src/lib/liveA
 import {
   askForMissingHealthAccess,
   consumeWatchActions,
+  discardWorkoutCalories,
+  dropWorkoutCalories,
+  endWorkoutCalories,
   ensureWatchSaveListener,
   onWatchAction,
   pushStartWatchState,
   pushWatchState,
   removeWatchDuplicates,
+  settleLateWatchSaves,
   setWatchThemeId,
   syncFinishedWorkout,
+  workoutCalories,
 } from '../src/lib/healthSync';
 import { isOwnerActive, PROFILES_ENABLED, useActiveProfile } from '../src/lib/activeProfile';
 import { takeRouteAfterSwitch } from '../src/lib/finishWorkoutFirst';
@@ -209,6 +214,8 @@ function useWatchFinish(dbReady: boolean) {
 
         if (action === 'discard') {
           void LiveActivity.end();
+          // Its phone session too, or an orphan one a relaunch left.
+          discardWorkoutCalories(active.id);
           forgetActiveWorkout();
           clearRest(active.id);
           await discardWorkout(active.id);
@@ -227,7 +234,14 @@ function useWatchFinish(dbReady: boolean) {
         ensureWatchSaveListener();
         let summary: Awaited<ReturnType<typeof finishWorkout>>;
         try {
-          summary = await finishWorkout(active.id);
+          // The calories as of the finish, when this launch has been tracking
+          // them (after a relaunch it has not, and nothing is stored).
+          const reading =
+            workoutCalories.workoutId() === active.id ? workoutCalories.finalReading(finishBeganAt) : null;
+          summary = await finishWorkout(
+            active.id,
+            reading?.kcal != null ? { kcal: reading.kcal, estimated: reading.estimated } : null,
+          );
         } catch {
           // Still active on the phone, with all of the above in place, and
           // resumable from Home. A waiting Watch is told, stays in the workout
@@ -255,6 +269,11 @@ function useWatchFinish(dbReady: boolean) {
         // An Apple Watch, that is: a Wear OS one has nowhere to save to, so
         // there the phone writes without waiting.
         const startedAt = parseServerDate(active.started_at);
+        // Stops the phone session, for the Health sync to save or discard; no
+        // step between may throw it away. With none tracked (a relaunch), any
+        // orphan session is discarded, and the plain write stays the phone's
+        // only writer.
+        const calories = endWorkoutCalories(active.id, finishBeganAt);
         if (!Number.isNaN(startedAt)) {
           void syncFinishedWorkout(
             active.id,
@@ -265,8 +284,10 @@ function useWatchFinish(dbReady: boolean) {
             finishId != null,
             // A Wear OS watch sends what it measured instead of saving it.
             Platform.OS === 'android',
+            undefined,
+            calories,
           );
-        }
+        } else dropWorkoutCalories(calories);
         saveSummary(active.id, summary);
         notifyWatchFinished(active.id);
       } catch {
@@ -307,8 +328,12 @@ function useWatchDuplicateCleanup(dbReady: boolean) {
     // Missing workout read access is what hides the Watch's recordings from
     // the phone, so it is asked for first: the sweep can only see with it.
     void askForMissingHealthAccess().then(() => removeWatchDuplicates());
+    // Needs no read access: a Watch save heard while Health was locked.
+    void settleLateWatchSaves();
     const resumed = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void removeWatchDuplicates();
+      if (state !== 'active') return;
+      void removeWatchDuplicates();
+      void settleLateWatchSaves();
     });
     return () => resumed.remove();
   }, [dbReady]);

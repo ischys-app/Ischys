@@ -2,8 +2,8 @@
  * Exercise Detail — About / History / Charts tabs for a single catalog exercise.
  * Source of truth: export/ischys-app/Exercise Detail.dc.html.
  */
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -27,10 +27,13 @@ import {
   getExerciseChart,
   getExerciseHistory,
   getExerciseRecords,
+  isFavorite,
+  setFavorite,
 } from '../../src/api/workouts';
 import { DemoSlot } from '../../src/components/DemoSlot';
 import { mediaUrl } from '../../src/lib/media';
-import { CheckIcon, PlusIcon, StarIcon } from '../../src/components/icons';
+import { CheckIcon, FigureIcon, PencilIcon, PlusIcon, StarIcon } from '../../src/components/icons';
+import { haptics } from '../../src/lib/haptics';
 import { fmtDateOnly } from '../../src/lib/format';
 import { accentA, color, font, themed } from '../../src/theme/tokens';
 import {
@@ -120,33 +123,64 @@ export default function ExerciseDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    (async () => {
-      try {
-        const [ex, hist, recs] = await Promise.all([
-          getExercise(id),
-          getExerciseHistory(id).catch(() => [] as HistorySessionOut[]),
-          getExerciseRecords(id).catch(() => [] as RecordOut[]),
-        ]);
-        if (cancelled) return;
-        setExercise(ex);
-        setHistory(hist);
-        setRecords(recs);
-      } catch (e) {
-        if (cancelled) return;
-        setError(e instanceof Error ? e.message : t('exerciseDetail.loadFailed'));
-      } finally {
-        if (!cancelled) setLoading(false);
+  const [favourite, setFavourite] = useState(false);
+  // Which id has had its first full load. Later focuses (back from Edit)
+  // refetch the exercise and its star quietly, without the Loading flash.
+  const loadedId = useRef<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let cancelled = false;
+      if (loadedId.current === id) {
+        void Promise.all([getExercise(id), isFavorite(id)])
+          .then(([ex, fav]) => {
+            if (cancelled) return;
+            setExercise(ex);
+            setFavourite(fav);
+          })
+          .catch(() => {});
+        return () => {
+          cancelled = true;
+        };
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+      setLoading(true);
+      setError(null);
+      (async () => {
+        try {
+          const [ex, hist, recs, fav] = await Promise.all([
+            getExercise(id),
+            getExerciseHistory(id).catch(() => [] as HistorySessionOut[]),
+            getExerciseRecords(id).catch(() => [] as RecordOut[]),
+            isFavorite(id).catch(() => false),
+          ]);
+          if (cancelled) return;
+          setExercise(ex);
+          setHistory(hist);
+          setRecords(recs);
+          setFavourite(fav);
+          loadedId.current = id;
+        } catch (e) {
+          if (cancelled) return;
+          setError(e instanceof Error ? e.message : t('exerciseDetail.loadFailed'));
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [id]),
+  );
+
+  const onToggleFavourite = () => {
+    if (!id) return;
+    const next = !favourite;
+    setFavourite(next);
+    haptics.light();
+    setFavorite(id, next).catch(() => setFavourite(!next));
+  };
+  const openEdit = () => router.push(`/exercise/new?edit=${id}`);
 
   // Opened from the Add Exercise picker: offer to select, rather than only
   // describe. Browse mode gets no bar, because there is nothing to add to.
@@ -171,6 +205,7 @@ export default function ExerciseDetail() {
   };
 
   const title = exercise?.name ?? (loading ? t('exerciseDetail.loadingTitle') : t('exerciseDetail.fallbackTitle'));
+  const canEdit = !!exercise?.is_custom;
 
   return (
     <View style={styles.root}>
@@ -189,7 +224,7 @@ export default function ExerciseDetail() {
         ) : error ? (
           <Text style={styles.loading}>{error}</Text>
         ) : tab === 'about' ? (
-          <AboutTab exercise={exercise} />
+          <AboutTab exercise={exercise} onAddMuscles={openEdit} />
         ) : tab === 'history' ? (
           <HistoryTab history={history} />
         ) : (
@@ -226,12 +261,41 @@ export default function ExerciseDetail() {
               />
             </Svg>
           </Pressable>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-          {/* Layout spacer only — balances the back button so the title stays
-              centred. Not a button: no background, no press target. */}
-          <View style={styles.headerSpacer} />
+          {/* Centred on the screen whatever sits either side. */}
+          <View style={styles.titleWrap} pointerEvents="none">
+            <Text style={[styles.title, { maxWidth: canEdit ? 200 : 220 }]} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
+          <View style={styles.headerRight}>
+            {canEdit && (
+              <Pressable
+                onPress={openEdit}
+                style={styles.iconBtn}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t('exerciseDetail.editLabel')}
+              >
+                <PencilIcon size={16} color={color.text2} strokeWidth={2.2} />
+              </Pressable>
+            )}
+            <Pressable
+              onPress={onToggleFavourite}
+              disabled={!exercise}
+              style={styles.iconBtn}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityState={{ selected: favourite }}
+              accessibilityLabel={favourite ? t('exerciseDetail.favRemove') : t('exerciseDetail.favAdd')}
+            >
+              <StarIcon
+                size={17}
+                strokeWidth={2}
+                filled={favourite}
+                color={favourite ? color.accent : color.text2}
+              />
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.tabs}>
@@ -291,14 +355,31 @@ export default function ExerciseDetail() {
 // About
 // ---------------------------------------------------------------------------
 
-function AboutTab({ exercise }: { exercise: ExerciseOut | null }) {
+function AboutTab({ exercise, onAddMuscles }: { exercise: ExerciseOut | null; onAddMuscles: () => void }) {
   useThemed();
   if (!exercise) return null;
   const primary = exercise.primary_muscle?.name ?? '—';
   const secondary = exercise.secondary_muscles?.[0]?.name ?? '—';
   const steps = exercise.how_to_steps ?? [];
+  const noMuscles = !!exercise.is_custom && !exercise.primary_muscle;
   return (
     <View>
+      {noMuscles && (
+        <View style={styles.noMusclesCard}>
+          <View style={styles.noMusclesIcon}>
+            <FigureIcon size={17} color={color.text2} strokeWidth={2} />
+          </View>
+          <View style={styles.noMusclesText}>
+            <Text style={styles.noMusclesTitle}>{t('exerciseDetail.noMusclesTitle')}</Text>
+            <Text style={styles.noMusclesBody}>{t('exerciseDetail.noMusclesBody')}</Text>
+            <PressableScale style={styles.addMusclesBtn} onPress={onAddMuscles} accessibilityRole="button">
+              <PlusIcon size={13} color={color.accent} strokeWidth={2.6} />
+              <Text style={styles.addMusclesText}>{t('exerciseDetail.addMuscles')}</Text>
+            </PressableScale>
+          </View>
+        </View>
+      )}
+
       {/* Demo slot */}
       <View style={styles.demoWrap}>
         <DemoSlot
@@ -311,8 +392,12 @@ function AboutTab({ exercise }: { exercise: ExerciseOut | null }) {
 
       {/* 3 chip row */}
       <View style={styles.chipRow}>
-        <ChipCard label={t('exerciseDetail.chipPrimary')} value={primary} />
-        <ChipCard label={t('exerciseDetail.chipSecondary')} value={secondary} />
+        <ChipCard label={t('exerciseDetail.chipPrimary')} value={primary} empty={!exercise.primary_muscle} />
+        <ChipCard
+          label={t('exerciseDetail.chipSecondary')}
+          value={secondary}
+          empty={!exercise.secondary_muscles?.length}
+        />
         <ChipCard label={t('exerciseDetail.chipEquip')} value={equipmentLabel(exercise.equipment, getLang())} />
       </View>
 
@@ -336,12 +421,12 @@ function AboutTab({ exercise }: { exercise: ExerciseOut | null }) {
   );
 }
 
-function ChipCard({ label, value }: { label: string; value: string }) {
+function ChipCard({ label, value, empty = false }: { label: string; value: string; empty?: boolean }) {
   useThemed();
   return (
     <View style={styles.chip}>
       <Text style={styles.chipLabel}>{label}</Text>
-      <Text style={styles.chipValue}>{value}</Text>
+      <Text style={[styles.chipValue, empty && { color: color.text3 }]}>{value}</Text>
     </View>
   );
 }
@@ -811,7 +896,16 @@ const styles = themed(() =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    headerSpacer: { width: 34, height: 34 },
+    headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    titleWrap: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     title: {
       fontFamily: font.titleSemi,
       fontSize: 15,
@@ -837,6 +931,48 @@ const styles = themed(() =>
     demoWrap: {
       marginBottom: 18,
     },
+    noMusclesCard: {
+      backgroundColor: color.surface1,
+      borderWidth: 1,
+      borderColor: color.border,
+      borderRadius: 13,
+      padding: 14,
+      marginBottom: 14,
+      flexDirection: 'row',
+      gap: 12,
+      alignItems: 'flex-start',
+    },
+    noMusclesIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 9,
+      backgroundColor: color.surface2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    noMusclesText: { flex: 1, minWidth: 0 },
+    noMusclesTitle: { fontFamily: font.titleSemi, fontSize: 14, color: color.text1 },
+    noMusclesBody: {
+      fontFamily: font.bodyRegular,
+      fontSize: 13,
+      lineHeight: 19,
+      color: color.text2,
+      marginTop: 3,
+      marginBottom: 12,
+    },
+    addMusclesBtn: {
+      height: 34,
+      paddingHorizontal: 12,
+      borderRadius: 9,
+      backgroundColor: accentA(0.12),
+      borderWidth: 1,
+      borderColor: color.accent,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+    },
+    addMusclesText: { fontFamily: font.titleSemi, fontSize: 13.5, color: color.accent },
     chipRow: {
       flexDirection: 'row',
       gap: 8,

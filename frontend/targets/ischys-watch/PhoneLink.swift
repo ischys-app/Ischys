@@ -143,6 +143,26 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     }
   }
 
+  /// `send`, for a message the phone must not miss: if the live send fails it
+  /// is queued as well. The phone may then hear it twice, and takes the second
+  /// as the same message (#167).
+  private func sendReliably(_ payload: [String: Any]) {
+    let s = WCSession.default
+    guard s.activationState == .activated else { return }
+    if s.isReachable {
+      s.sendMessage(
+        payload, replyHandler: nil,
+        errorHandler: { _ in
+          // The session may have been deactivated meanwhile; queuing on one
+          // that is not activated does nothing.
+          guard WCSession.default.activationState == .activated else { return }
+          WCSession.default.transferUserInfo(payload)
+        })
+    } else {
+      s.transferUserInfo(payload)
+    }
+  }
+
   /// `unit` is the unit `weight` is in — the one the Watch was showing. Sent
   /// with the set so the phone converts the right way even if the preference
   /// changed while this message was in flight.
@@ -200,7 +220,26 @@ final class PhoneLink: NSObject, WCSessionDelegate {
   /// write a duplicate. The phone reads the absence of this (a timeout) as "the
   /// Watch didn't save" and writes the workout itself — no finished workout lost.
   /// `uuid` is the saved HKWorkout's, which the phone stores against the workout.
-  func workoutSaved(uuid: String) { send(["action": "workoutSaved", "uuid": uuid]) }
+  /// `start`/`end` are when the recording ran (epoch ms over the wire): a phone
+  /// that wrote its own entry before this arrived matches it to that workout by
+  /// them, and takes its own entry back (#167).
+  ///
+  /// Sent live and, if that fails, queued: lost, the phone writes a second entry.
+  func workoutSaved(uuid: String, start: Date, end: Date) {
+    sendReliably([
+      "action": "workoutSaved", "uuid": uuid,
+      "startedAt": start.timeIntervalSince1970 * 1000,
+      "endedAt": end.timeIntervalSince1970 * 1000,
+    ])
+  }
+  /// The recording was meant to be saved and was not (too short, the end never
+  /// confirmed, or the save failed). A phone that finished the workout and was
+  /// told we would save it then writes it itself at once (#167).
+  /// Sent live and, if that fails, queued, with when it was sent: a queued copy
+  /// can reach the phone long after, and must not count for a later finish.
+  func workoutSaveFailed() {
+    sendReliably(["action": "workoutSaveFailed", "sentAt": Date().timeIntervalSince1970 * 1000])
+  }
 
   /// Live sensor metrics, pushed frequently. Sent live when the phone app is
   /// reachable; otherwise coalesced into the application context so the newest HR
@@ -267,6 +306,27 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     receive(message)
   }
 
+  // The phone finishing the workout and asking who writes it to Health (#167).
+  // The answer is whether we are saving our recording: if we are, the phone
+  // leaves the entry to us; if not, it writes its own. Answered at once, as
+  // soon as the end has been asked of the session, not once the save is done,
+  // so the phone has its answer while the link that carried the stop is up.
+  func session(
+    _ session: WCSession,
+    didReceiveMessage message: [String: Any],
+    replyHandler: @escaping ([String: Any]) -> Void
+  ) {
+    guard message["cmd"] is String else {
+      replyHandler([:])
+      receive(message)
+      return
+    }
+    DispatchQueue.main.async {
+      let saving = Self.apply(command: message)
+      replyHandler(["saving": saving])
+    }
+  }
+
   // A queued delivery from the phone — an end/discard command sent while the Watch
   // was unreachable. transferUserInfo lands here FIFO once the app runs, so a phone
   // that ended the workout still ends our session even if it wasn't reachable then.
@@ -282,12 +342,32 @@ final class PhoneLink: NSObject, WCSessionDelegate {
   // for has worked (#95): either way the workout is over on the phone, so
   // whatever the Watch was waiting to hear is settled.
   private func handleCommand(_ message: [String: Any]) -> Bool {
-    guard let cmd = message["cmd"] as? String else { return false }
-    DispatchQueue.main.async {
-      WorkoutModel.shared.finishSettled()
-      // Also leaves the workout's pages when there is no session to end.
-      WorkoutModel.shared.endSessionOrLeave(discard: cmd == "discard")
-    }
+    guard message["cmd"] is String else { return false }
+    DispatchQueue.main.async { _ = Self.apply(command: message) }
     return true
+  }
+
+  /// Carries out an end command from the phone. Returns whether a recording
+  /// is being saved as a result. Main queue only.
+  ///
+  /// A command the phone queued because we were out of reach carries the
+  /// time it was sent, and can arrive after the next workout has begun here:
+  /// that session is not the one it was about, and is left alone.
+  @MainActor
+  private static func apply(command message: [String: Any]) -> Bool {
+    let cmd = message["cmd"] as? String
+    let sentAt = (message["sentAt"] as? NSNumber).map {
+      Date(timeIntervalSince1970: $0.doubleValue / 1000)
+    }
+    guard
+      SessionEnd.commandApplies(
+        sentAt: sentAt, sessionStart: WorkoutManager.shared.currentSessionStart)
+    else { return false }
+    WorkoutModel.shared.finishSettled()
+    // Also leaves the workout's pages when there is no session to end.
+    let ending = WorkoutModel.shared.endSessionOrLeave(discard: cmd == "discard")
+    // A session closed a moment ago, on the wrist, may still be being saved:
+    // that is a save too, and its report follows (#167).
+    return ending || WorkoutManager.shared.savingClosedSession(forStopSentAt: sentAt)
   }
 }

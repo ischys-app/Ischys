@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backupWorkouts, readJsonSet, toJsonSet } from './backupJson.ts';
+import { backupFavourites, backupWorkouts, readJsonSet, toJsonSet } from './backupJson.ts';
 
 test('a rated set round-trips through the JSON backup', () => {
   const set = { type: 'normal', weight: 60, reps: 8, done: true, isPr: true, rpe: 8.5 };
@@ -100,4 +100,20 @@ test('backup JSON and CSV are byte-identical under zh-Hans and en', () => {
     delete zhEx[bench.id];
     delete zhEx[squat.id];
   }
+});
+
+test('favourites go out by stored name, and only when there are some', () => {
+  const profile = { name: 'Me', initials: 'ME' };
+  assert.equal('favourite_exercises' in JSON.parse(toBackupJson([], profile)), false);
+  assert.deepEqual(JSON.parse(toBackupJson([], profile, ['Bench Press', 'Face Pull'])).favourite_exercises, ['Bench Press', 'Face Pull']);
+});
+
+test('backupFavourites reads names back and ignores junk', () => {
+  assert.deepEqual(backupFavourites(JSON.stringify({ workouts: [] })), []);
+  assert.deepEqual(backupFavourites(JSON.stringify({ favourite_exercises: 'Bench' })), []);
+  assert.deepEqual(
+    backupFavourites(JSON.stringify({ favourite_exercises: [' Bench Press ', '', 3, null, 'Bench Press', 'Row'] })),
+    ['Bench Press', 'Row'],
+  );
+  assert.throws(() => backupFavourites('not json'));
 });

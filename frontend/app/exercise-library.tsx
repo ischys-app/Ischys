@@ -7,6 +7,7 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   Platform,
@@ -24,28 +25,40 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CategoryOut, ExerciseOut } from '../src/api/types';
 import {
   addWorkoutExercises,
+  getExercise,
   listCategories,
   listExerciseUsage,
   listExercises,
+  listFavoriteIds,
+  setFavorite,
 } from '../src/api/workouts';
-import { ChevronRightIcon, InfoIcon, PlusIcon, SearchIcon } from '../src/components/icons';
+import { FavouriteToast, type FavouriteToastState } from '../src/components/FavouriteToast';
+import { haptics } from '../src/lib/haptics';
+import { ChevronRightIcon, InfoIcon, PlusIcon, SearchIcon, StarIcon } from '../src/components/icons';
 import { setPendingSelection } from '../src/lib/pendingSelection';
 import { ExerciseAvatar } from '../src/components/ExerciseAvatar';
 import { PressableScale } from '../src/components/PressableScale';
 import { SelectCircle } from '../src/components/ui';
 import { mediaUrl } from '../src/lib/media';
-import { rankByUsage } from '../src/domain/exerciseRanking';
+import {
+  ALL,
+  buildSections,
+  emptyState,
+  FAVOURITES,
+  showFavouritesChip,
+  visibleExercises,
+  withFavourite,
+} from '../src/domain/librarySections';
 import { registerPicker } from '../src/lib/exercisePicker';
+import { freshSelected, withFresh } from '../src/lib/pickerSelection';
 import { accentA, color, font, themed } from '../src/theme/tokens';
 import { useThemed } from '../src/theme/ThemeProvider';
 import { getLang } from '../src/i18n/current';
 import { allowsTwoLineNames } from '../src/i18n/scripts';
 import { equipmentLabel } from '../src/i18n/catalogNames';
-import { compareLabels, indexLetter } from '../src/data/labels';
 import { t } from '../src/i18n';
 import { upperDisplay } from '../src/i18n/upper';
 
-const ALL = 'All';
 const DEFAULT_REST_SECONDS = 120;
 
 /** Merge glyph: two overlapping circles (icons.tsx is owned by another stream). */
@@ -59,30 +72,11 @@ function MergeGlyph({ size = 16, color: stroke }: { size?: number; color: string
   );
 }
 
-type Group = { letter: string; items: ExerciseOut[] };
-
-/** How many trained lifts the shortcut section shows before it stops being one. */
-const TOP_LIFTS = 12;
-
-/** Group exercises by the index letter of `name` (pinyin initial under zh-Hans). */
-function groupByLetter(items: ExerciseOut[]): Group[] {
-  const lang = getLang();
-  const byLetter = new Map<string, ExerciseOut[]>();
-  for (const ex of items) {
-    const L = indexLetter(ex.name, lang);
-    const arr = byLetter.get(L) ?? [];
-    arr.push(ex);
-    byLetter.set(L, arr);
-  }
-  return [...byLetter.entries()]
-    .sort(([a], [b]) => compareLabels(lang)(a, b))
-    .map(([letter, items]) => ({ letter, items }));
-}
-
 export default function ExerciseLibrary() {
   useThemed();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
   const params = useLocalSearchParams<{ workoutId?: string; pick?: string; browse?: string }>();
   const workoutId = Array.isArray(params.workoutId) ? params.workoutId[0] : params.workoutId;
   const pickParam = Array.isArray(params.pick) ? params.pick[0] : params.pick;
@@ -104,10 +98,45 @@ export default function ExerciseLibrary() {
   // selection was made from and an id-only set could no longer resolve it.
   // Insertion order is the add order.
   const [selected, setSelected] = useState<Map<string, ExerciseOut>>(new Map());
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searchFocused, setSearchFocused] = useState(false);
+  // Favourites, twice: `favIds` is live (stars, chip) and changes the moment a
+  // row is toggled; `sectionFavIds` is a snapshot that decides which rows the
+  // FAVOURITES section and filter hold, refreshed only on focus, search or
+  // filter change, so toggling never moves rows under the finger.
+  const [favIds, setFavIds] = useState<Set<string>>(new Set());
+  const [sectionFavIds, setSectionFavIds] = useState<Set<string>>(new Set());
+  const favIdsRef = useRef(favIds);
+  favIdsRef.current = favIds;
+  const [toast, setToast] = useState<FavouriteToastState>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  // Long-press (or the screen-reader action) on a row. Only the live set
+  // changes; the FAVOURITES section keeps its rows until the next focus,
+  // search or filter change.
+  const toggleFavourite = useCallback((ex: ExerciseOut) => {
+    const on = !favIdsRef.current.has(ex.id);
+    haptics.commit();
+    setFavIds((prev) => withFavourite(prev, ex.id, on));
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ added: on, id: Date.now() });
+    toastTimer.current = setTimeout(() => setToast(null), 2000);
+    AccessibilityInfo.announceForAccessibility(on ? t('library.favAdded') : t('library.favRemoved'));
+    setFavorite(ex.id, on).catch(() => {
+      setFavIds((prev) => withFavourite(prev, ex.id, !on));
+      haptics.error();
+    });
+  }, []);
 
   // Debounce search input by 300ms so we don't re-run the local query on every keystroke.
   useEffect(() => {
@@ -139,10 +168,18 @@ export default function ExerciseLibrary() {
     try {
       const list = await listExercises({
         search: debouncedQuery || undefined,
-        categoryId: filter !== ALL ? filter : undefined,
+        categoryId: filter !== ALL && filter !== FAVOURITES ? filter : undefined,
       });
       if (signal.cancelled) return;
       setExercises(list);
+      // An exercise edited from here (Detail, then Edit) must be handed back
+      // as it now is: swap each selected one for its fresh copy.
+      const ids = [...selectedRef.current.keys()];
+      if (ids.length) {
+        void freshSelected(ids, list, (id) => getExercise(id).catch(() => null)).then((fresh) => {
+          if (!signal.cancelled) setSelected((prev) => withFresh(prev, fresh));
+        });
+      }
     } catch (e) {
       if (signal.cancelled) return;
       // Keep whatever list we already have — a transient failure (e.g. the DB
@@ -160,6 +197,16 @@ export default function ExerciseLibrary() {
     useCallback(() => {
       const signal = { cancelled: false };
       fetchExercises(signal);
+      // A star may have changed on Exercise Detail.
+      void listFavoriteIds()
+        .then((ids) => {
+          if (signal.cancelled) return;
+          setFavIds(ids);
+          setSectionFavIds(new Set(ids));
+        })
+        .catch(() => {
+          // No favourites is a fine answer: no section, no chip.
+        });
       return () => {
         signal.cancelled = true;
       };
@@ -177,19 +224,35 @@ export default function ExerciseLibrary() {
     return () => sub.remove();
   }, [fetchExercises]);
 
-  // Sections: the lifts this user actually trains, then the whole catalog A-Z.
-  // The alphabet keeps every exercise, including the ranked ones — "I know it
-  // starts with B" is still how you find something you've never done.
-  const sections = useMemo(() => {
-    const letters = groupByLetter(exercises).map((g) => ({ title: g.letter, data: g.items }));
-    // Only when browsing everything. Under a search or a category filter the
-    // user has already said what they want, and a shortcut would just repeat it.
-    if (debouncedQuery || filter !== ALL) return letters;
-    const top = rankByUsage(exercises, usage, { now: Date.now(), limit: TOP_LIFTS });
-    return top.length > 0 ? [{ title: t('library.yourLifts'), data: top }, ...letters] : letters;
-  }, [exercises, usage, debouncedQuery, filter]);
+  // A search or filter change is when the FAVOURITES section may catch up
+  // with stars toggled since the last snapshot.
+  useEffect(() => {
+    setSectionFavIds(new Set(favIdsRef.current));
+  }, [debouncedQuery, filter]);
+
+  // Sections: favourites, then the lifts this user actually trains, then the
+  // whole catalog A-Z (see domain/librarySections). The alphabet keeps every
+  // exercise — "I know it starts with B" is still how you find something.
+  const visible = useMemo(
+    () => visibleExercises(exercises, filter, sectionFavIds),
+    [exercises, filter, sectionFavIds],
+  );
+  const sections = useMemo(
+    () =>
+      buildSections({
+        exercises: visible,
+        filter,
+        query: debouncedQuery,
+        favouriteIds: sectionFavIds,
+        usage,
+        now: Date.now(),
+        lang: getLang(),
+        titles: { favourites: t('library.favouritesSection'), yourLifts: t('library.yourLifts') },
+      }),
+    [visible, filter, debouncedQuery, sectionFavIds, usage],
+  );
   const selCount = selected.size;
-  const isEmpty = !loading && exercises.length === 0;
+  const empty = emptyState({ filter, query: debouncedQuery, count: visible.length, loading });
   // `loading` alone only covers the in-flight fetch; the 300ms debounce before it
   // left the field looking inert while typing.
   const searching = loading || query.trim() !== debouncedQuery;
@@ -223,8 +286,6 @@ export default function ExerciseLibrary() {
   // top, rather than keeping a second copy that would disagree the moment
   // either side changed. Browse mode registers nothing: there's nothing to add
   // to, so detail shows no bar.
-  const selectedRef = useRef(selected);
-  selectedRef.current = selected;
   useEffect(() => {
     if (browseMode) return;
     return registerPicker({
@@ -272,13 +333,25 @@ export default function ExerciseLibrary() {
 
   // Chip list: prepend "All" to the fetched categories. The filter holds a
   // category id (or ALL); the chip shows its label.
+  const showFavChip = showFavouritesChip(favIds.size, filter);
   const chips = useMemo(
-    () => [{ key: ALL, label: t('library.all') }, ...categories.map((c) => ({ key: c.id, label: c.name }))],
-    [categories],
+    () => [
+      { key: ALL, label: t('library.all'), star: false },
+      ...(showFavChip ? [{ key: FAVOURITES, label: t('library.favourites'), star: true }] : []),
+      ...categories.map((c) => ({ key: c.id, label: c.name, star: false })),
+    ],
+    [categories, showFavChip],
   );
 
-  const headerBottom = 158; // px reserved for the absolute header (matches HTML).
+  // The list starts where the absolute header ends. Measured, because a fixed
+  // guess left the first section title (FAVOURITES / YOUR LIFTS) under the
+  // header; the guess only covers the first frame.
+  const headerBottom = headerHeight ?? 158 + insets.top;
   const ctaHeight = 52;
+  // The floating stack the toast sits above: Add, plus Merge (and Add as
+  // superset when adding to a workout) once two are picked; 44 high, gap 10.
+  const extraCtas = selCount >= 2 ? (workoutId && !pickMode ? 2 : 1) : 0;
+  const ctaStackHeight = selCount > 0 ? ctaHeight + extraCtas * (44 + 10) : 0;
   const scrollBottomPad = ctaHeight + 24 + insets.bottom + 24;
 
   return (
@@ -303,20 +376,23 @@ export default function ExerciseLibrary() {
         sections={sections}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{
-          paddingTop: headerBottom + insets.top,
+          paddingTop: headerBottom,
           paddingHorizontal: 12,
           paddingBottom: scrollBottomPad,
         }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         // The catalog is static while a query stands, so a row only re-renders
-        // when its own selection changes.
+        // when its own selection or star changes.
+        extraData={favIds}
         renderItem={({ item }) => (
           <ExerciseRow
             exercise={item}
+            favourite={favIds.has(item.id)}
             selected={selected.has(item.id)}
             selectable={!browseMode}
             onToggle={() => toggle(item)}
+            onToggleFavourite={() => toggleFavourite(item)}
           />
         )}
         ItemSeparatorComponent={() => <View style={styles.rowGap} />}
@@ -331,18 +407,32 @@ export default function ExerciseLibrary() {
           ) : null
         }
         ListEmptyComponent={
-          isEmpty ? (
+          empty === null ? null : empty.kind === 'noFavMatch' ? (
+            <View style={styles.favEmpty}>
+              <Text style={styles.favEmptyText}>{t('library.noFavMatch', { query: empty.query })}</Text>
+              <PressableScale
+                onPress={() => setFilter(ALL)}
+                style={styles.searchAllBtn}
+                accessibilityRole="button"
+              >
+                <Text style={styles.searchAllText}>{t('library.searchAll')}</Text>
+              </PressableScale>
+            </View>
+          ) : empty.kind === 'noFavourites' ? (
+            <Text style={[styles.empty, styles.favEmptyText]}>{t('library.noFavourites')}</Text>
+          ) : (
             <Text style={styles.empty}>
-              {debouncedQuery
-                ? t('library.noMatch', { query: debouncedQuery })
-                : t('library.noneFound')}
+              {empty.kind === 'noMatch' ? t('library.noMatch', { query: empty.query }) : t('library.noneFound')}
             </Text>
-          ) : null
+          )
         }
       />
 
       {/* HEADER (absolute, blurred). */}
-      <View style={[styles.header, { paddingTop: 54 + insets.top }]}>
+      <View
+        style={[styles.header, { paddingTop: 54 + insets.top }]}
+        onLayout={(e) => setHeaderHeight(Math.round(e.nativeEvent.layout.height))}
+      >
         <View style={styles.headerTop}>
           <Pressable onPress={() => router.back()} hitSlop={8}>
             <Text style={styles.cancel}>{t('common.cancel')}</Text>
@@ -392,14 +482,19 @@ export default function ExerciseLibrary() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsContent}
         >
-          {chips.map(({ key, label }) => {
+          {chips.map(({ key, label, star }) => {
             const active = filter === key;
             return (
               <Pressable
                 key={key}
                 onPress={() => setFilter(key)}
-                style={[styles.chip, active ? styles.chipActive : styles.chipInactive]}
+                style={[styles.chip, star && styles.chipStar, active ? styles.chipActive : styles.chipInactive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
               >
+                {star && (
+                  <StarIcon size={11} strokeWidth={2} filled color={active ? color.accent : color.text2} />
+                )}
                 <Text style={[styles.chipText, active ? styles.chipTextActive : styles.chipTextInactive]}>
                   {label}
                 </Text>
@@ -453,6 +548,11 @@ export default function ExerciseLibrary() {
           </PressableScale>
         </View>
       ) : null}
+
+      <FavouriteToast
+        toast={toast}
+        bottom={24 + insets.bottom + (ctaStackHeight > 0 ? ctaStackHeight + 12 : 0)}
+      />
     </View>
   );
 }
@@ -466,17 +566,24 @@ export default function ExerciseLibrary() {
  */
 function ExerciseRow({
   exercise,
+  favourite,
   selected,
   selectable,
   onToggle,
+  onToggleFavourite,
 }: {
   exercise: ExerciseOut;
+  /** Live: the star shows the moment it's toggled. */
+  favourite: boolean;
   selected: boolean;
   selectable: boolean;
   onToggle: () => void;
+  /** Long-press, in browse and add modes alike. */
+  onToggleFavourite: () => void;
 }) {
   useThemed();
   const router = useRouter();
+  const [pressed, setPressed] = useState(false);
   const category = exercise.category?.name;
   const equipment = equipmentLabel(exercise.equipment, getLang());
   const meta = category ? `${equipment} · ${category}` : equipment;
@@ -492,15 +599,38 @@ function ExerciseRow({
     // The whole row selects. It used to open details, with only the 44pt
     // checkbox selecting — and people tapped the name expecting it to select,
     // which is the more common intent on a screen called Add Exercise.
-    <Pressable
+    // A long-press favourites instead; Pressable then skips onPress, so it
+    // never also selects or opens the row.
+    <PressableScale
+      activeScale={0.985}
       onPress={selectable ? onToggle : openDetail}
+      onLongPress={onToggleFavourite}
+      // Press-in waits 100ms: a scroll that starts on a row takes the touch
+      // before then, so the rows under the thumb don't flash and shrink. A
+      // quicker tap still shows its press on release. The long-press timer
+      // counts from touch-down, the delay included: 400 + 100 keeps it at 500.
+      unstable_pressDelay={100}
+      delayLongPress={400}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       style={[
         styles.row,
-        { backgroundColor: selected ? accentA(0.07) : 'transparent' },
+        {
+          backgroundColor: selected ? accentA(0.07) : pressed ? color.surface2 : 'transparent',
+        },
       ]}
+      accessibilityActions={[
+        {
+          name: 'favourite',
+          label: favourite ? t('exerciseDetail.favRemove') : t('exerciseDetail.favAdd'),
+        },
+      ]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'favourite') onToggleFavourite();
+      }}
       accessibilityRole="button"
       accessibilityState={selectable ? { selected } : undefined}
-      accessibilityLabel={exercise.name}
+      accessibilityLabel={favourite ? t('library.favA11y', { name: exercise.name }) : exercise.name}
       accessibilityHint={selectable ? t('library.selectHint') : t('library.opensHint')}
     >
       {/* A selection circle up front, so a row reads as selectable before it is
@@ -523,9 +653,18 @@ function ExerciseRow({
       />
       <View style={styles.rowText}>
         {/* Russian catalog names run much longer, so they get two lines. */}
-        <Text style={styles.rowName} numberOfLines={allowsTwoLineNames(getLang()) ? 2 : 1}>
-          {exercise.name}
-        </Text>
+        <View style={styles.rowNameLine}>
+          <Text style={styles.rowName} numberOfLines={allowsTwoLineNames(getLang()) ? 2 : 1}>
+            {exercise.name}
+          </Text>
+          {/* Top-aligned beside the first line, so on two-line names it stays
+              visible and the name ellipsises instead. */}
+          {favourite ? (
+            <View style={styles.rowStar}>
+              <StarIcon size={12} strokeWidth={2} filled color={color.accent} />
+            </View>
+          ) : null}
+        </View>
         <Text style={styles.rowMeta} numberOfLines={1}>
           {meta}
         </Text>
@@ -555,7 +694,7 @@ function ExerciseRow({
           <ChevronRightIcon size={14} color={color.text3} strokeWidth={2.4} />
         </View>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -658,6 +797,7 @@ const styles = themed(() =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    chipStar: { flexDirection: 'row', gap: 6 },
     chipActive: {
       backgroundColor: accentA(0.12),
       borderColor: color.accent,
@@ -718,7 +858,10 @@ const styles = themed(() =>
       fontSize: 14,
     },
     rowText: { flex: 1, minWidth: 0 },
+    rowNameLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 5 },
+    rowStar: { flexShrink: 0, marginTop: 3 },
     rowName: {
+      flexShrink: 1,
       fontFamily: font.titleSemi,
       fontSize: 14.5,
       letterSpacing: -0.145,
@@ -742,6 +885,26 @@ const styles = themed(() =>
       fontFamily: font.bodyRegular,
       fontSize: 14,
     },
+
+    favEmpty: { paddingVertical: 60, paddingHorizontal: 20, alignItems: 'center' },
+    favEmptyText: {
+      textAlign: 'center',
+      color: color.text2,
+      fontFamily: font.bodyRegular,
+      fontSize: 14,
+    },
+    searchAllBtn: {
+      height: 38,
+      paddingHorizontal: 16,
+      borderRadius: 10,
+      backgroundColor: color.surface2,
+      borderWidth: 1,
+      borderColor: color.border,
+      marginTop: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    searchAllText: { fontFamily: font.titleSemi, fontSize: 13.5, color: color.text1 },
 
     // Floating CTA ------------------------------------------------------
     ctaWrap: {

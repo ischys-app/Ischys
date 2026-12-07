@@ -1060,7 +1060,23 @@ export const strings: Record<string, StringDef> = {
   },
   'workoutHeader.cal': {
     en: 'CAL',
-    note: 'Stat label in the workout header strip for active calories from the Watch. Upper case in English. Max 4 characters; fixed-width column.',
+    note: 'Stat label in the workout header strip for active calories (Watch, heart-rate sensor or estimate). Upper case in English. Max 4 characters; fixed-width column.',
+  },
+  'workoutHeader.est': {
+    en: 'est.',
+    note: "Abbreviation of 'estimated' after a calorie number, in the workout header and on the workout summary. Max 4 characters, lower case in English.",
+  },
+  'workoutHeader.calA11y': {
+    en: '{kcal} active calories',
+    note: 'Screen-reader label. Not visible. The workout header calories column when measured; {kcal} is a whole number.',
+  },
+  'workoutHeader.calA11yEstimated': {
+    en: 'About {kcal} active calories, estimated',
+    note: 'Screen-reader label. Not visible. The workout header calories column when estimated from bodyweight; {kcal} is a whole number.',
+  },
+  'workoutHeader.hrA11y': {
+    en: 'Heart rate, {bpm} beats per minute',
+    note: 'Screen-reader label. Not visible. The workout header heart-rate column; {bpm} is a whole number.',
   },
   'plateSheet.title': {
     en: 'Plates',
@@ -1390,6 +1406,30 @@ export const strings: Record<string, StringDef> = {
   'summary.statSets': {
     en: 'SETS',
     note: 'Stat label on the workout summary. Upper case in English. Max 9 characters; fixed-width column.',
+  },
+  'summary.statCalories': {
+    en: 'ACTIVE CALORIES',
+    note: 'Stat label of the full-width active calories card on the workout summary. Upper case in English. Max 20 characters.',
+  },
+  'summary.kcal': {
+    en: 'kcal',
+    note: 'Unit after the active calories number on the workout summary (kilocalories). Lower case; keep "kcal" where the language uses it.',
+  },
+  'summary.caloriesEstimatedNote': {
+    en: 'From your bodyweight and active time',
+    note: 'Small note beside an estimated active calories number on the workout summary. Up to two short lines.',
+  },
+  'summary.calA11y': {
+    en: 'Active calories, {kcal}',
+    note: 'Screen-reader label. Not visible. The workout summary active calories card when measured; {kcal} is a whole number.',
+  },
+  'summary.calA11yEstimated': {
+    en: 'Active calories, about {kcal}, estimated from your bodyweight',
+    note: 'Screen-reader label. Not visible. The workout summary active calories card when estimated; {kcal} is a whole number.',
+  },
+  'summary.setBodyweight': {
+    en: 'Set your bodyweight to estimate calories',
+    note: 'Link on the workout summary that opens the bodyweight setting, shown when a workout got no calories because no bodyweight is set.',
   },
   'summary.prBanner_one': {
     en: '{count} New Personal Record',
@@ -2648,6 +2688,30 @@ export const strings: Record<string, StringDef> = {
     en: 'Could not save',
     note: 'Alert title when creating a custom exercise fails.',
   },
+  'editExercise.title': {
+    en: 'Edit Exercise',
+    note: 'Header title of the edit form for a custom exercise. Title case like "New Exercise".',
+  },
+  'editExercise.nameRequired': {
+    en: 'Name can\'t be empty',
+    note: 'Error line under the name field when it is cleared.',
+  },
+  'editExercise.nameTaken': {
+    en: 'An exercise with this name already exists',
+    note: 'Error line under the name field when another exercise already has this name (ignoring upper/lower case).',
+  },
+  'editExercise.kindLocked': {
+    en: 'Kind can\'t change once you\'ve logged sets.',
+    note: 'Note under the disabled Kind segment (weighted / bodyweight). Use the same word as the KIND caption.',
+  },
+  'editExercise.notCustom': {
+    en: 'Only exercises you created can be edited.',
+    note: 'Error when an edit reaches a built-in exercise. Rare.',
+  },
+  'editExercise.notFound': {
+    en: 'This exercise no longer exists.',
+    note: 'Error when the exercise being opened or saved has been deleted or merged into another meanwhile. Rare.',
+  },
   'library.all': {
     en: 'All',
     note: 'First filter chip in the exercise library: show every category. Max 6 characters; chip.',
@@ -2708,6 +2772,62 @@ export const strings: Record<string, StringDef> = {
   'library.aboutLabel': {
     en: 'About {name}',
     note: 'Screen-reader label of the info button on an exercise row; {name} is the exercise name. Not visible.',
+  },
+  'library.favourites': {
+    en: 'Favourites',
+    note: 'Filter chip in the exercise library showing only favourites. Max 12 characters; chip.',
+  },
+  'library.favouritesSection': {
+    en: 'FAVOURITES',
+    note: 'Section header above favourite exercises in the library. Upper case in English.',
+  },
+  'library.favAdded': {
+    en: 'Added to favourites',
+    note: 'Toast after long-pressing an exercise to star it.',
+  },
+  'library.favRemoved': {
+    en: 'Removed from favourites',
+    note: 'Toast after long-pressing an exercise to unstar it.',
+  },
+  'library.noFavMatch': {
+    en: 'No favourites match "{query}"',
+    note: 'Empty state when a search inside the Favourites filter finds nothing; {query} is what the user typed.',
+  },
+  'library.noFavourites': {
+    en: 'No favourites yet. Long-press an exercise, or open it and tap the star.',
+    note: 'Empty state of the Favourites filter when there are none.',
+  },
+  'library.searchAll': {
+    en: 'Search all exercises',
+    note: 'Button under the no-match state that switches the filter to All. Max 28 characters.',
+  },
+  'library.favA11y': {
+    en: '{name}, favourite',
+    note: 'Screen-reader label of a favourite row; {name} is the exercise name.',
+  },
+  'exerciseDetail.editLabel': {
+    en: 'Edit exercise',
+    note: 'Screen-reader label of the pencil button in the Exercise Detail header.',
+  },
+  'exerciseDetail.favAdd': {
+    en: 'Add to favourites',
+    note: 'Screen-reader label / action of the star when the exercise is not a favourite.',
+  },
+  'exerciseDetail.favRemove': {
+    en: 'Remove from favourites',
+    note: 'Screen-reader label / action of the star when the exercise is a favourite.',
+  },
+  'exerciseDetail.noMusclesTitle': {
+    en: 'No muscles set',
+    note: 'Title of a card on a custom exercise that has no primary muscle. One line.',
+  },
+  'exerciseDetail.noMusclesBody': {
+    en: 'Add them so this exercise counts in your muscle map.',
+    note: 'Body of the no-muscles card. "Muscle map" is the body diagram screen.',
+  },
+  'exerciseDetail.addMuscles': {
+    en: 'Add muscles',
+    note: 'Button in the no-muscles card that opens the edit form. Max 18 characters.',
   },
   'exerciseDetail.loadFailed': {
     en: 'Failed to load exercise',
@@ -2838,7 +2958,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Device phrase in "{device} · asked 12 Jun" on the Health screen. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.intro': {
-    en: 'Save finished workouts as Traditional Strength Training, and read heart rate and calories live from your Apple Watch.',
+    en: 'Save finished workouts as Traditional Strength Training, and read heart rate and calories live from Apple Watch, AirPods or another heart-rate sensor.',
     note: 'Intro paragraph on the Health screen before connecting. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.next': {
@@ -2894,11 +3014,11 @@ export const strings: Record<string, StringDef> = {
     note: 'Label of a Health read row. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readHR.offDesc': {
-    en: 'Live BPM from an Apple Watch',
+    en: 'Live BPM from Apple Watch or AirPods',
     note: 'Description of a Health read row when it is switched off. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readHR.explainer': {
-    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Heart rate needs an Apple Watch worn during the session.',
+    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Heart rate needs an Apple Watch, or on iOS 26 and later AirPods or another heart-rate sensor, during the session.',
     note: 'Explanation shown when a Health read row is expanded and nothing has arrived. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readEnergy.label': {
@@ -2910,7 +3030,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Description of a Health read row when it is switched off. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readEnergy.explainer': {
-    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Active energy needs an Apple Watch worn during the session.',
+    en: 'This means one of two things, and iOS won\'t say which: Health is holding the data back, or nothing has recorded any yet. Measured active energy needs an Apple Watch, or AirPods or another heart-rate sensor. Without one, Ischys estimates it from your bodyweight.',
     note: 'Explanation shown when a Health read row is expanded and nothing has arrived. Keep the product names (Apple Health, Health Connect, Apple Watch, Ischys) untranslated.',
   },
   'health.ios.readBody.label': {
@@ -3254,7 +3374,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Settings row label and title of the bodyweight sheet.',
   },
   'settings.bodyweightSub': {
-    en: 'Counts toward volume for bodyweight moves',
+    en: 'Counts toward volume and calories',
     note: 'Sub line under the Bodyweight row in Settings.',
   },
   'settings.notSet': {
@@ -3262,7 +3382,7 @@ export const strings: Record<string, StringDef> = {
     note: 'Value of the Bodyweight row when no bodyweight is stored.',
   },
   'settings.bodyweightText': {
-    en: 'Used to count bodyweight movements — pull-ups, dips, push-ups — toward your volume. It\'s snapshotted onto each workout, so changing it never rewrites past sessions.',
+    en: 'Used to count bodyweight movements — pull-ups, dips, push-ups — toward your volume, and to estimate calories when no heart rate is available. It\'s snapshotted onto each workout, so changing it never rewrites past sessions.',
     note: 'Explanation in the bodyweight sheet.',
   },
   'settings.bodyweightField': {

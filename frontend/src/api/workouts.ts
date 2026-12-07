@@ -59,7 +59,12 @@ export {
   buildManualGroup,
   mergeExercises,
   ActiveSessionError,
+  hasLoggedSets,
+  isExerciseNameTaken,
+  ExercisePatchError,
 } from '../data/exercisesRepo';
+export { listFavoriteIds, isFavorite, setFavorite } from '../data/favoritesRepo';
+export type { ExercisePatch, PatchRejection } from '../domain/exercisePatch';
 export type {
   MergeGroupView,
   MergeMemberView,

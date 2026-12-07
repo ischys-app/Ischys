@@ -43,7 +43,13 @@ export function PlayFilledIcon({ size = 16, color }: IconProps) {
   );
 }
 
-export function StarIcon({ size = 12, color, strokeWidth = 2.4 }: IconProps) {
+/** `filled` paints the star in its stroke colour (favourites); the PR star stays an outline. */
+export function StarIcon({
+  size = 12,
+  color,
+  strokeWidth = 2.4,
+  filled = false,
+}: IconProps & { filled?: boolean }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path
@@ -51,6 +57,7 @@ export function StarIcon({ size = 12, color, strokeWidth = 2.4 }: IconProps) {
         stroke={color}
         strokeWidth={strokeWidth}
         {...common}
+        fill={filled ? color : 'none'}
       />
     </Svg>
   );
@@ -380,6 +387,18 @@ export function HeartFilledIcon({ size = 13, color }: { size?: number; color: st
   );
 }
 
+/** Filled flame: active calories (header CAL, Summary card). Static, never animated. */
+export function FlameIcon({ size = 9, color }: { size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        fill={color}
+        d="M12 2.5c.6 3 3.1 4.9 4.6 7.2 1 1.5 1.4 2.9 1.4 4.3a6 6 0 01-12 0c0-2.3 1.1-4 2.4-5.2.2 1.7 1 2.9 2.3 3.4-.4-3.3.1-6.6 1.3-9.7z"
+      />
+    </Svg>
+  );
+}
+
 /** X close glyph used by sheet headers. */
 export function CloseIcon({ size = 14, color, strokeWidth = 2.2 }: IconProps) {
   return (
@@ -424,6 +443,26 @@ export function PencilIcon({ size = 14, color, strokeWidth = 2.2 }: IconProps) {
         strokeWidth={strokeWidth}
         {...common}
       />
+    </Svg>
+  );
+}
+
+/** A standing figure: the "No muscles set" card on Exercise Detail. */
+export function FigureIcon({ size = 17, color, strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={4.5} r={2} stroke={color} strokeWidth={strokeWidth} {...common} />
+      <Path d="M5 9h14M12 9v6M12 15l-4 6M12 15l4 6" stroke={color} strokeWidth={strokeWidth} {...common} />
+    </Svg>
+  );
+}
+
+/** Padlock: the locked Kind segment on Edit Exercise. */
+export function LockIcon({ size = 13, color, strokeWidth = 2.2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={5} y={11} width={14} height={10} rx={2} stroke={color} strokeWidth={strokeWidth} {...common} />
+      <Path d="M8 11V8a4 4 0 018 0v3" stroke={color} strokeWidth={strokeWidth} {...common} />
     </Svg>
   );
 }

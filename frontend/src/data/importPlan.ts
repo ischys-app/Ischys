@@ -25,6 +25,20 @@ export const workoutKey = (name: string, startedAt: number): string =>
 /** An exercise's identity by name: case and surrounding space do not make a new one. */
 export const exerciseKey = (name: string): string => name.trim().toLowerCase();
 
+/**
+ * Stored exercises by `exerciseKey`, for matching a file's names. Built in JS
+ * because SQLite's lower() only folds ASCII: "ЖИМ ЛЁЖА" never met "Жим лёжа"
+ * there. Where two rows share a key, the first keeps it.
+ */
+export function indexExerciseNames(rows: readonly { id: string; name: string }[]): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const r of rows) {
+    const key = exerciseKey(r.name);
+    if (!index.has(key)) index.set(key, r.id);
+  }
+  return index;
+}
+
 export type ImportCandidate<T> = {
   workout: T;
   /** `workoutKey`, or null when the file gave no start to key on. */

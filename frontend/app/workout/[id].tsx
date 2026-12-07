@@ -78,6 +78,11 @@ import {
 import type { ExerciseOut } from '../../src/api/types';
 import { saveSummary } from '../../src/lib/summaryCache';
 import {
+  beginWorkoutCalories,
+  discardWorkoutCalories,
+  dropWorkoutCalories,
+  endWatchForPhoneFinish,
+  endWorkoutCalories,
   ensureWatchSaveListener,
   onWatchAction,
   onWatchMetrics,
@@ -87,7 +92,9 @@ import {
   subscribeLiveHeartRate,
   syncBodyweightFromHealth,
   syncFinishedWorkout,
+  workoutCalories,
 } from '../../src/lib/healthSync';
+import type { LiveCalories } from '../../src/lib/calorieTracker';
 import { isOwnerActive, PROFILES_ENABLED, useActiveProfile } from '../../src/lib/activeProfile';
 import { firstName, profileInitialsLabel } from '../../src/domain/profiles';
 import { fmtTimeOfDay } from '../../src/lib/format';
@@ -311,8 +318,10 @@ export default function ActiveWorkout() {
   // an invented number. `subscribeLiveHeartRate` self-gates on the connect +
   // read-HR preferences and is silent otherwise.
   const [heartRate, setHeartRate] = useState<number | null>(null);
-  // Live active energy the Watch streams alongside HR (was previously dropped).
-  const [activeCal, setActiveCal] = useState<number | null>(null);
+  // Live active calories (lib/calorieTracker.ts): the Watch's, the iPhone
+  // session's or the bodyweight estimate, with the phone session's heart rate.
+  // Read once a second with the clocks.
+  const [live, setLive] = useState<LiveCalories>({ kcal: null, estimated: false, bpm: null });
   // Current bodyweight (kg) for live volume of bodyweight movements; null until
   // loaded / unset, in which case they contribute 0 (unchanged behaviour).
   const [bwKg, setBwKg] = useState<number | null>(null);
@@ -351,11 +360,13 @@ export default function ActiveWorkout() {
   // was being applied — and that must not set the Watch recording.
   const watchSessionWanted = !isDemo && !loading && status === 'active';
   const watchSessionStarted = useRef(false);
+  // The same moment starts tracking its calories (and launches the Watch, in
+  // place of `startWatchSession`); idempotent across remounts.
   useEffect(() => {
     if (!watchSessionWanted) return;
     watchSessionStarted.current = true;
-    void startWatchSession();
-  }, [watchSessionWanted]);
+    if (workoutId && startedAt != null) void beginWorkoutCalories(workoutId, startedAt);
+  }, [watchSessionWanted, workoutId, startedAt]);
 
   // Load the workout on mount. Only one in progress belongs on this screen: an
   // id with nothing behind it, or with a workout that is over, is left again
@@ -574,6 +585,12 @@ export default function ActiveWorkout() {
     if (restEndsRef.current != null) {
       setRestRemaining(restRemainingSeconds(restEndsRef.current, now));
     }
+    setLive((prev) => {
+      const next = workoutCalories.current();
+      return prev.kcal === next.kcal && prev.estimated === next.estimated && prev.bpm === next.bpm
+        ? prev
+        : next;
+    });
   }, []);
 
   useEffect(() => {
@@ -1217,6 +1234,7 @@ export default function ActiveWorkout() {
   const discardAndLeave = async () => {
     void LiveActivity.end();
     stopWatchSession({ discard: true });
+    if (workoutId) discardWorkoutCalories(workoutId);
     forgetActiveWorkout();
     if (workoutId) clearRest(workoutId);
     try {
@@ -1301,7 +1319,14 @@ export default function ActiveWorkout() {
         // Land any in-flight weight/reps edits before finishWorkout reads the DB to
         // compute volume/PRs — otherwise a value typed within the last 600ms is lost.
         await flushPending();
-        summary = await finishWorkout(workoutId);
+        // The calories as of the finish, stored with the workout; the tracker
+        // keeps running until the write has succeeded.
+        const reading =
+          workoutCalories.workoutId() === workoutId ? workoutCalories.finalReading(finishBeganAt) : null;
+        summary = await finishWorkout(
+          workoutId,
+          reading?.kcal != null ? { kcal: reading.kcal, estimated: reading.estimated } : null,
+        );
       } catch {
         // Nothing was stored and the workout is still running, so everything
         // that belongs to a running workout is left exactly as it was: the
@@ -1339,13 +1364,21 @@ export default function ActiveWorkout() {
     void LiveActivity.end();
     // Also what tells a Watch waiting on this finish that it worked: it ends
     // its session and saves on this, exactly as when Finish is tapped here.
-    stopWatchSession();
+    //
+    // Finished here, on the phone, the Watch is also asked whether it is
+    // saving its recording, so that only one of the two writes the workout to
+    // Health (#167). Asked from the Watch, it has its own handshake.
+    const phoneHandoff = fromWatch ? undefined : endWatchForPhoneFinish();
+    if (fromWatch) stopWatchSession();
     forgetActiveWorkout();
     if (workoutId) clearRest(workoutId);
     // Mirror the session to Apple Health (best-effort; never blocks finishing).
     // `startedAt` is the same stored origin the elapsed clock uses. When the Watch
     // was recording, this waits briefly for it to confirm its save and writes the
     // workout itself if it doesn't — so it survives navigating to the summary.
+    // Stops the phone session, handed straight to the Health sync to save or
+    // discard, or discarded here when there is no sync to run.
+    const calories = workoutId ? endWorkoutCalories(workoutId, finishBeganAt) : undefined;
     if (startedAt != null) {
       void syncFinishedWorkout(
         workoutId,
@@ -1357,8 +1390,10 @@ export default function ActiveWorkout() {
         // A finish asked for from a Wear OS wrist had a watch in it, whether
         // or not a reading ever got through.
         wearRecordedRef.current || (fromWatch && Platform.OS === 'android'),
+        phoneHandoff,
+        calories,
       );
-    }
+    } else dropWorkoutCalories(calories);
     if (summary && workoutId) {
       saveSummary(workoutId, summary);
       // `justFinished=1` distinguishes a real finish from viewing a past
@@ -1516,6 +1551,9 @@ export default function ActiveWorkout() {
       // Mounting may have set the Watch recording again, for a workout that
       // was already over on the wrist. Nothing that measured is worth keeping.
       if (watchSessionStarted.current) stopWatchSession({ discard: true });
+      // And any calorie tracking it began. The layout's own finish handed its
+      // session to the Health sync first, so that one is not touched.
+      discardWorkoutCalories(routeId);
       if (completion === 'finished') router.replace(`/summary/${routeId}`);
       else if (router.canGoBack()) router.back();
       else router.replace('/(tabs)');
@@ -1536,7 +1574,6 @@ export default function ActiveWorkout() {
       if (Platform.OS === 'ios') watchRecordedRef.current = true;
       else wearRecordedRef.current = true;
       if (bpm > 0) setHeartRate(bpm);
-      if (cal > 0) setActiveCal(cal);
     });
     return () => {
       offAction();
@@ -1901,8 +1938,11 @@ export default function ActiveWorkout() {
         // Health and the Watch are the phone owner's only (#117): no HR/CAL
         // strip for anyone else. A switch is refused while a workout runs,
         // so this can't change under the screen.
-        heartRate={isOwnerActive() ? heartRate : null}
-        activeCal={isOwnerActive() ? activeCal : null}
+        // Measured values are the owner's by construction (the tracker has
+        // none for anyone else); the estimate is any profile's.
+        heartRate={isOwnerActive() ? (heartRate ?? live.bpm) : null}
+        activeCal={live.kcal}
+        calEstimated={live.estimated}
         // With 2+ profiles, whose workout this is (P5). The tab bar that
         // names them elsewhere is hidden here.
         who={

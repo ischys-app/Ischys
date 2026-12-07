@@ -3395,9 +3395,9 @@
     "zhHash": "71ab378680ccc8d5"
   },
   "ui:health.ios.intro": {
-    "enHash": "a791e5415d40129c",
-    "status": "ok",
-    "zhHash": "022c3fa235b4483b"
+    "enHash": "e5ce5b98be344781",
+    "status": "manual",
+    "zhHash": "40331cda6674c082"
   },
   "ui:health.ios.next": {
     "enHash": "7d84b500aecc26d3",
@@ -3465,14 +3465,14 @@
     "zhHash": "5f1e61a642db8afd"
   },
   "ui:health.ios.readHR.offDesc": {
-    "enHash": "926a311c32eede90",
-    "status": "ok",
-    "zhHash": "783d5fb523626e52"
+    "enHash": "015a069be89bb269",
+    "status": "manual",
+    "zhHash": "9e2dddd90d7e9bc8"
   },
   "ui:health.ios.readHR.explainer": {
-    "enHash": "8aafa97ccefb7647",
-    "status": "ok",
-    "zhHash": "861e2262563a5bc1"
+    "enHash": "d71a11aa0c4d0816",
+    "status": "manual",
+    "zhHash": "40587826f753a6cd"
   },
   "ui:health.ios.readEnergy.label": {
     "enHash": "a30fa9ce2bf28e1f",
@@ -3485,9 +3485,9 @@
     "zhHash": "e5d2754a8d56f447"
   },
   "ui:health.ios.readEnergy.explainer": {
-    "enHash": "771dfd1619ba73ae",
-    "status": "ok",
-    "zhHash": "eeb1fa4479a9fbb7"
+    "enHash": "432ee2ab7b675ce0",
+    "status": "manual",
+    "zhHash": "a7d401b5d4e9cce0"
   },
   "ui:health.ios.readBody.label": {
     "enHash": "d69cb30f45d369f7",
@@ -3915,9 +3915,9 @@
     "zhHash": "38f7c7e22faf477b"
   },
   "ui:settings.bodyweightSub": {
-    "enHash": "e9515bdc4266d795",
-    "status": "ok",
-    "zhHash": "cbdc5fcfa4c52f03"
+    "enHash": "14cd06c7d58cfff0",
+    "status": "manual",
+    "zhHash": "feec8f4f20482537"
   },
   "ui:settings.notSet": {
     "enHash": "4895f73177ab5d67",
@@ -3925,9 +3925,9 @@
     "zhHash": "2f5f1d6fbfb061ed"
   },
   "ui:settings.bodyweightText": {
-    "enHash": "a83430c69e556291",
-    "status": "ok",
-    "zhHash": "189dd52fb33a0827"
+    "enHash": "6c0bb90b0d60919d",
+    "status": "manual",
+    "zhHash": "bad7c4cae05d5dad"
   },
   "ui:settings.bodyweightField": {
     "enHash": "491ae35e4a6161b1",
@@ -8370,9 +8370,9 @@
     "zhHash": "d2909f1647e7c891"
   },
   "plist:NSHealthShareUsageDescription": {
-    "enHash": "742c99463a4d92bd",
-    "status": "ok",
-    "zhHash": "d5df119995f21461"
+    "enHash": "35dcee700d483948",
+    "status": "manual",
+    "zhHash": "334a35ab37cf1d8f"
   },
   "plist:NSHealthUpdateUsageDescription": {
     "enHash": "151bdcbe7b84fadb",
@@ -8458,5 +8458,155 @@
     "enHash": "491bfa03ae5629b5",
     "status": "ok",
     "zhHash": "a67fb8609da6b70a"
+  },
+  "ui:exerciseDetail.editLabel": {
+    "enHash": "ce85d985d87a8c37",
+    "status": "manual",
+    "zhHash": "36de9111bc0c244a"
+  },
+  "ui:exerciseDetail.favAdd": {
+    "enHash": "9e619bff6d556032",
+    "status": "manual",
+    "zhHash": "991ab30a8e4da7c7"
+  },
+  "ui:exerciseDetail.favRemove": {
+    "enHash": "a5bdecedf4ee6419",
+    "status": "manual",
+    "zhHash": "dca60869e7d26839"
+  },
+  "ui:exerciseDetail.noMusclesTitle": {
+    "enHash": "a504346ff41d1ac2",
+    "status": "manual",
+    "zhHash": "361e750f7034ec2f"
+  },
+  "ui:exerciseDetail.noMusclesBody": {
+    "enHash": "bed09c1a1e6f6c74",
+    "status": "manual",
+    "zhHash": "55d183a997220bae"
+  },
+  "ui:exerciseDetail.addMuscles": {
+    "enHash": "edf905eaadd40154",
+    "status": "manual",
+    "zhHash": "9653d118c24dbb75"
+  },
+  "ui:editExercise.title": {
+    "enHash": "9137e949349b175e",
+    "status": "manual",
+    "zhHash": "36de9111bc0c244a"
+  },
+  "ui:editExercise.nameRequired": {
+    "enHash": "55bdade4be07bd1d",
+    "status": "manual",
+    "zhHash": "e83654164a44f7eb"
+  },
+  "ui:editExercise.nameTaken": {
+    "enHash": "dd293f34617ef588",
+    "status": "manual",
+    "zhHash": "46d5d0fe0bdbc6a3"
+  },
+  "ui:editExercise.kindLocked": {
+    "enHash": "6cad7690bf4d287b",
+    "status": "manual",
+    "zhHash": "fb9472fca14563ba"
+  },
+  "ui:editExercise.notCustom": {
+    "enHash": "6d2d8b51dcc4d2f8",
+    "status": "manual",
+    "zhHash": "3e2e6d9367b68b52"
+  },
+  "ui:library.favourites": {
+    "enHash": "d97d51d37092b10c",
+    "status": "manual",
+    "zhHash": "60a53514eb9228a2"
+  },
+  "ui:library.favouritesSection": {
+    "enHash": "7a5716b0fe044d9f",
+    "status": "manual",
+    "zhHash": "60a53514eb9228a2"
+  },
+  "ui:library.favAdded": {
+    "enHash": "9eaf34a3b1445935",
+    "status": "manual",
+    "zhHash": "4220592340ad9224"
+  },
+  "ui:library.favRemoved": {
+    "enHash": "9cdbeebe0813dbc5",
+    "status": "manual",
+    "zhHash": "7fa7b63b0ee17dbe"
+  },
+  "ui:library.noFavMatch": {
+    "enHash": "6051f39c3e44ee21",
+    "status": "manual",
+    "zhHash": "05c4e38280f95092"
+  },
+  "ui:library.noFavourites": {
+    "enHash": "6de2bd7ac64e2915",
+    "status": "manual",
+    "zhHash": "3a421c025f7330e9"
+  },
+  "ui:library.searchAll": {
+    "enHash": "e805917f466ed225",
+    "status": "manual",
+    "zhHash": "f2d67e2797de7cc6"
+  },
+  "ui:library.favA11y": {
+    "enHash": "6df2fd08e04d7aaa",
+    "status": "manual",
+    "zhHash": "7903b19fda926f86"
+  },
+  "ui:editExercise.notFound": {
+    "enHash": "b72fc85d09ced2c4",
+    "status": "manual",
+    "zhHash": "ee237391d719060d"
+  },
+  "ui:workoutHeader.est": {
+    "enHash": "72ad362e05bd6fd7",
+    "status": "manual",
+    "zhHash": "c58140e6cf837851"
+  },
+  "ui:workoutHeader.calA11y": {
+    "enHash": "1f1512f74a12fdcb",
+    "status": "manual",
+    "zhHash": "d8e53d2dcd28053f"
+  },
+  "ui:workoutHeader.calA11yEstimated": {
+    "enHash": "ef0a0876b7d2a6e6",
+    "status": "manual",
+    "zhHash": "9f6f0a5b9c06be41"
+  },
+  "ui:workoutHeader.hrA11y": {
+    "enHash": "1e295efb1f73f5c5",
+    "status": "manual",
+    "zhHash": "3d2dad336031953e"
+  },
+  "ui:summary.statCalories": {
+    "enHash": "b04e71237b087c6b",
+    "status": "manual",
+    "zhHash": "7d93ea2c1e3f1647"
+  },
+  "ui:summary.kcal": {
+    "enHash": "adda1147b4a39160",
+    "status": "manual",
+    "zhHash": "fd3a6533584c778e"
+  },
+  "ui:summary.caloriesEstimatedNote": {
+    "enHash": "e2e6eb84840f21e6",
+    "status": "manual",
+    "zhHash": "dab8e1c8544ba237"
+  },
+  "ui:summary.calA11y": {
+    "enHash": "d6987da11f74b697",
+    "status": "manual",
+    "zhHash": "d8e53d2dcd28053f"
+  },
+  "ui:summary.calA11yEstimated": {
+    "enHash": "907a44eea32a9af3",
+    "status": "manual",
+    "zhHash": "eb14638a27acbda8"
+  },
+  "ui:summary.setBodyweight": {
+    "enHash": "ce674ed9871b38b7",
+    "status": "manual",
+    "zhHash": "3a1542a5eaf9d3dc"
   }
 }

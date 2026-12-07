@@ -58,6 +58,17 @@ export const exerciseSecondaryMuscles = sqliteTable(
   (t) => ({ pk: primaryKey({ columns: [t.exerciseId, t.muscleId] }) }),
 );
 
+// A table, not a column on `exercises`, so catalog seeding can never wipe a
+// star. Per profile for free: each profile has its own database file. Cascades
+// so a merge or the launch-time de-duplication deleting a starred exercise
+// never trips the foreign key (the merge moves the star to the survivor first).
+export const favoriteExercises = sqliteTable('favorite_exercises', {
+  exerciseId: text('exercise_id')
+    .primaryKey()
+    .references(() => exercises.id, { onDelete: 'cascade' }),
+  createdAt: integer('created_at').notNull(),
+});
+
 export const routines = sqliteTable('routines', {
   id: text('id').primaryKey(),
   userId: text('user_id'),
@@ -118,6 +129,12 @@ export const workouts = sqliteTable('workouts', {
   // into this device's Health store, so it is not exported or imported.
   healthWorkoutUuid: text('health_workout_uuid'),
   healthWorkoutWriter: text('health_workout_writer'),
+  // Active calories at finish, measured (Watch or the iPhone's own workout
+  // session) or estimated from bodyweight; kcalEstimated says which (1 =
+  // estimate). Null when none could be computed (no bodyweight, no sensor).
+  // Not part of backups, the same as avg_hr.
+  activeKcal: real('active_kcal'),
+  kcalEstimated: integer('kcal_estimated').notNull().default(0),
   ...sync,
 });
 

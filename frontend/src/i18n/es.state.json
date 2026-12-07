@@ -3640,9 +3640,9 @@
     "esHash": "e9c9775ca04c5cac"
   },
   "ui:health.ios.intro": {
-    "enHash": "a791e5415d40129c",
-    "status": "ok",
-    "esHash": "a2caf587c430e5f8"
+    "enHash": "e5ce5b98be344781",
+    "status": "manual",
+    "esHash": "0a1d26d2b88e9bec"
   },
   "ui:health.ios.next": {
     "enHash": "7d84b500aecc26d3",
@@ -3710,14 +3710,14 @@
     "esHash": "d2246e3795f5d767"
   },
   "ui:health.ios.readHR.offDesc": {
-    "enHash": "926a311c32eede90",
-    "status": "ok",
-    "esHash": "17d6e2daba35c9ce"
+    "enHash": "015a069be89bb269",
+    "status": "manual",
+    "esHash": "5a3d6521dff457ca"
   },
   "ui:health.ios.readHR.explainer": {
-    "enHash": "8aafa97ccefb7647",
-    "status": "ok",
-    "esHash": "e8bad629dd6cda92"
+    "enHash": "d71a11aa0c4d0816",
+    "status": "manual",
+    "esHash": "d97cdca9d6db2e18"
   },
   "ui:health.ios.readEnergy.label": {
     "enHash": "a30fa9ce2bf28e1f",
@@ -3730,9 +3730,9 @@
     "esHash": "b490862e88f89842"
   },
   "ui:health.ios.readEnergy.explainer": {
-    "enHash": "771dfd1619ba73ae",
-    "status": "ok",
-    "esHash": "6880f485164c8123"
+    "enHash": "432ee2ab7b675ce0",
+    "status": "manual",
+    "esHash": "05d56d4c5f2b8445"
   },
   "ui:health.ios.readBody.label": {
     "enHash": "d69cb30f45d369f7",
@@ -4160,9 +4160,9 @@
     "esHash": "25456181781cb2c8"
   },
   "ui:settings.bodyweightSub": {
-    "enHash": "e9515bdc4266d795",
-    "status": "ok",
-    "esHash": "530babbf6ac129f6"
+    "enHash": "14cd06c7d58cfff0",
+    "status": "manual",
+    "esHash": "6f7d64e3795aa33f"
   },
   "ui:settings.notSet": {
     "enHash": "4895f73177ab5d67",
@@ -4170,9 +4170,9 @@
     "esHash": "fd76a2eb2096c9d9"
   },
   "ui:settings.bodyweightText": {
-    "enHash": "a83430c69e556291",
-    "status": "ok",
-    "esHash": "d24396849724c567"
+    "enHash": "6c0bb90b0d60919d",
+    "status": "manual",
+    "esHash": "d50061607d6b8040"
   },
   "ui:settings.bodyweightField": {
     "enHash": "491ae35e4a6161b1",
@@ -8758,5 +8758,155 @@
     "enHash": "491bfa03ae5629b5",
     "status": "ok",
     "esHash": "f2c2dc80d2b55720"
+  },
+  "ui:exerciseDetail.editLabel": {
+    "enHash": "ce85d985d87a8c37",
+    "status": "manual",
+    "esHash": "9b76e48e74d06c61"
+  },
+  "ui:exerciseDetail.favAdd": {
+    "enHash": "9e619bff6d556032",
+    "status": "manual",
+    "esHash": "cd2319d6f377b649"
+  },
+  "ui:exerciseDetail.favRemove": {
+    "enHash": "a5bdecedf4ee6419",
+    "status": "manual",
+    "esHash": "66ba4c7c288144a8"
+  },
+  "ui:exerciseDetail.noMusclesTitle": {
+    "enHash": "a504346ff41d1ac2",
+    "status": "manual",
+    "esHash": "d8fd46af1fc50f06"
+  },
+  "ui:exerciseDetail.noMusclesBody": {
+    "enHash": "bed09c1a1e6f6c74",
+    "status": "manual",
+    "esHash": "9846f47ef5699cdc"
+  },
+  "ui:exerciseDetail.addMuscles": {
+    "enHash": "edf905eaadd40154",
+    "status": "manual",
+    "esHash": "a11956a07edc7df3"
+  },
+  "ui:editExercise.title": {
+    "enHash": "9137e949349b175e",
+    "status": "manual",
+    "esHash": "9b76e48e74d06c61"
+  },
+  "ui:editExercise.nameRequired": {
+    "enHash": "55bdade4be07bd1d",
+    "status": "manual",
+    "esHash": "4c6a3e531d8551a2"
+  },
+  "ui:editExercise.nameTaken": {
+    "enHash": "dd293f34617ef588",
+    "status": "manual",
+    "esHash": "647a913457230329"
+  },
+  "ui:editExercise.kindLocked": {
+    "enHash": "6cad7690bf4d287b",
+    "status": "manual",
+    "esHash": "09ffe3508ce30177"
+  },
+  "ui:editExercise.notCustom": {
+    "enHash": "6d2d8b51dcc4d2f8",
+    "status": "manual",
+    "esHash": "e944e9aa243efaef"
+  },
+  "ui:library.favourites": {
+    "enHash": "d97d51d37092b10c",
+    "status": "manual",
+    "esHash": "ad2c8ba9ac94925f"
+  },
+  "ui:library.favouritesSection": {
+    "enHash": "7a5716b0fe044d9f",
+    "status": "manual",
+    "esHash": "41bfa23fb3fe9d31"
+  },
+  "ui:library.favAdded": {
+    "enHash": "9eaf34a3b1445935",
+    "status": "manual",
+    "esHash": "911f523eefb677ce"
+  },
+  "ui:library.favRemoved": {
+    "enHash": "9cdbeebe0813dbc5",
+    "status": "manual",
+    "esHash": "4d26aa91bf159216"
+  },
+  "ui:library.noFavMatch": {
+    "enHash": "6051f39c3e44ee21",
+    "status": "manual",
+    "esHash": "da503bcff808b5a0"
+  },
+  "ui:library.noFavourites": {
+    "enHash": "6de2bd7ac64e2915",
+    "status": "manual",
+    "esHash": "55fe8e6249194618"
+  },
+  "ui:library.searchAll": {
+    "enHash": "e805917f466ed225",
+    "status": "manual",
+    "esHash": "d655e5827956f9e0"
+  },
+  "ui:library.favA11y": {
+    "enHash": "6df2fd08e04d7aaa",
+    "status": "manual",
+    "esHash": "6ef1d9c981f0d111"
+  },
+  "ui:editExercise.notFound": {
+    "enHash": "b72fc85d09ced2c4",
+    "status": "manual",
+    "esHash": "e129af61a7285724"
+  },
+  "ui:workoutHeader.est": {
+    "enHash": "72ad362e05bd6fd7",
+    "status": "manual",
+    "esHash": "72ad362e05bd6fd7"
+  },
+  "ui:workoutHeader.calA11y": {
+    "enHash": "1f1512f74a12fdcb",
+    "status": "manual",
+    "esHash": "c5996cc9c9156ff7"
+  },
+  "ui:workoutHeader.calA11yEstimated": {
+    "enHash": "ef0a0876b7d2a6e6",
+    "status": "manual",
+    "esHash": "584d10dd64dad68e"
+  },
+  "ui:workoutHeader.hrA11y": {
+    "enHash": "1e295efb1f73f5c5",
+    "status": "manual",
+    "esHash": "79dc7c14a2f87527"
+  },
+  "ui:summary.statCalories": {
+    "enHash": "b04e71237b087c6b",
+    "status": "manual",
+    "esHash": "38b8b0e16a62a8ed"
+  },
+  "ui:summary.kcal": {
+    "enHash": "adda1147b4a39160",
+    "status": "manual",
+    "esHash": "adda1147b4a39160"
+  },
+  "ui:summary.caloriesEstimatedNote": {
+    "enHash": "e2e6eb84840f21e6",
+    "status": "manual",
+    "esHash": "71f2ac73fe6f828b"
+  },
+  "ui:summary.calA11y": {
+    "enHash": "d6987da11f74b697",
+    "status": "manual",
+    "esHash": "30334281961ad752"
+  },
+  "ui:summary.calA11yEstimated": {
+    "enHash": "907a44eea32a9af3",
+    "status": "manual",
+    "esHash": "3144de240b0a546f"
+  },
+  "ui:summary.setBodyweight": {
+    "enHash": "ce674ed9871b38b7",
+    "status": "manual",
+    "esHash": "d25ed1fac0344aa9"
   }
 }

@@ -34,7 +34,7 @@
     },
     "android": {
       "package": "app.ischys.mobile",
-      "versionCode": 16,
+      "versionCode": 17,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.READ_MEDIA_AUDIO",

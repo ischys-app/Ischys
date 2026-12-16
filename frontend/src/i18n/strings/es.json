@@ -87,6 +87,8 @@
   "shareText.reps_other": "{count} repeticiones",
   "shareText.hm": "{h} h {m} min",
   "shareText.m": "{m} min",
+  "shareText.workouts_one": "{count} entrenamiento",
+  "shareText.workouts_other": "{count} entrenos",
   "history.emptyTitle": "Aún no hay entrenamientos",
   "history.emptySub": "Cada sesión que terminas aparece aquí: con volumen, PR y un mapa de actividad de 12 semanas.",
   "profile.trainingSince": "{place} · entrenando desde {date}",

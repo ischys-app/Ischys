@@ -333,10 +333,21 @@ export const strings: Record<string, StringDef> = {
     en: 'bodyweight',
     note: 'Weight of a bodyweight set in the shared text, lower case.',
   },
-  'shareText.reps': {
+  'shareText.reps_one': {
+    en: '{count} rep',
+    note: 'A set with no weight in the shared text, singular.',
+  },
+  'shareText.reps_other': {
     en: '{count} reps',
-    note: 'A set with no weight in the shared text.',
-    plural: 'count',
+    note: 'A set with no weight in the shared text, plural.',
+  },
+  'shareText.workouts_one': {
+    en: '{count} workout',
+    note: 'Count under a range button and in the shared text, singular. Max 14 characters.',
+  },
+  'shareText.workouts_other': {
+    en: '{count} workouts',
+    note: 'Count under a range button and in the shared text, plural. Max 14 characters.',
   },
   'shareText.hm': {
     en: '{h}h {m}m',

@@ -101,7 +101,6 @@ test('known single-form count keys declare their count variable', () => {
     'import.skipNoName': 'count',
     'import.rowsSkipped': 'count',
     'import.seenOnce': 'count',
-    'shareText.reps': 'count',
   };
   for (const [k, v] of Object.entries(expected)) assert.equal(strings[k]?.plural, v, k);
 });

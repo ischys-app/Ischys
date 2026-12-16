@@ -8699,7 +8699,7 @@
     "status": "manual",
     "zhHash": "bacb02344465da4a"
   },
-  "ui:shareText.reps": {
+  "ui:shareText.reps_other": {
     "enHash": "f9ab0332d33cb7ad",
     "status": "manual",
     "zhHash": "e6c66976bb476426"
@@ -8713,5 +8713,10 @@
     "enHash": "7998930982af2136",
     "status": "manual",
     "zhHash": "d5b54d668a13633e"
+  },
+  "ui:shareText.workouts_other": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "zhHash": "abfc0b6efd1630ad"
   }
 }

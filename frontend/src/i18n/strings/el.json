@@ -89,6 +89,8 @@
   "shareText.reps_other": "{count} επαναλήψεις",
   "shareText.hm": "{h}ώ {m}λ",
   "shareText.m": "{m}λ",
+  "shareText.workouts_one": "{count} προπόνηση",
+  "shareText.workouts_other": "{count} προπονήσεις",
   "history.emptyTitle": "Δεν υπάρχουν προπονήσεις ακόμα",
   "history.emptySub": "Κάθε προπόνηση που ολοκληρώνεις εμφανίζεται εδώ — με όγκο, PR και χάρτη δραστηριότητας 12 εβδομάδων.",
   "history.emptyCta": "Ξεκίνα την πρώτη προπόνηση",

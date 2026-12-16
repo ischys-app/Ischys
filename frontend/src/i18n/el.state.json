@@ -8870,7 +8870,7 @@
     "elHash": "6b41c99fb317e149"
   },
   "ui:shareText.reps_one": {
-    "enHash": "f9ab0332d33cb7ad",
+    "enHash": "c0ddf984605e6363",
     "status": "manual",
     "elHash": "697fc7a3ad0a49a3"
   },
@@ -8888,5 +8888,15 @@
     "enHash": "7998930982af2136",
     "status": "manual",
     "elHash": "02ee696c94f316cd"
+  },
+  "ui:shareText.workouts_one": {
+    "enHash": "8b2eb3c3b61b5460",
+    "status": "manual",
+    "elHash": "acdb0972005699b5"
+  },
+  "ui:shareText.workouts_other": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "elHash": "81dc3c6a51766441"
   }
 }

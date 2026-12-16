@@ -9565,7 +9565,7 @@
     "ruHash": "05cd771f9dc4e2d6"
   },
   "ui:shareText.reps_one": {
-    "enHash": "f9ab0332d33cb7ad",
+    "enHash": "c0ddf984605e6363",
     "status": "manual",
     "ruHash": "52ec8fbcb6451ef5"
   },
@@ -9593,5 +9593,25 @@
     "enHash": "7998930982af2136",
     "status": "manual",
     "ruHash": "8d281fe61e377dbd"
+  },
+  "ui:shareText.workouts_one": {
+    "enHash": "8b2eb3c3b61b5460",
+    "status": "manual",
+    "ruHash": "bbe1953d3e9ba4b9"
+  },
+  "ui:shareText.workouts_few": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "ruHash": "482b0d3e3904bbb9"
+  },
+  "ui:shareText.workouts_many": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "ruHash": "09a234d483d5e389"
+  },
+  "ui:shareText.workouts_other": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "ruHash": "482b0d3e3904bbb9"
   }
 }

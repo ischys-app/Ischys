@@ -9000,7 +9000,7 @@
     "esHash": "d07b988321178b92"
   },
   "ui:shareText.reps_one": {
-    "enHash": "f9ab0332d33cb7ad",
+    "enHash": "c0ddf984605e6363",
     "status": "manual",
     "esHash": "cfbdacd2833ae618"
   },
@@ -9018,5 +9018,15 @@
     "enHash": "7998930982af2136",
     "status": "manual",
     "esHash": "b8b9f90dff4f1672"
+  },
+  "ui:shareText.workouts_one": {
+    "enHash": "8b2eb3c3b61b5460",
+    "status": "manual",
+    "esHash": "8327582a68072099"
+  },
+  "ui:shareText.workouts_other": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "esHash": "d31b33d26570c1fa"
   }
 }

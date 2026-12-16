@@ -9,11 +9,13 @@
  * expo-sharing (share).
  */
 import { t } from '../i18n';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
   Pressable,
+  ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -24,7 +26,15 @@ import Svg, { Path } from 'react-native-svg';
 
 import * as MediaLibrary from 'expo-media-library/legacy';
 import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
+
+import { getShareWorkout } from '../data/shareTextRepo';
+import { workoutText, type ShareWorkout } from '../domain/shareText';
+import { getLang } from '../i18n/current';
+import { haptics } from '../lib/haptics';
+import { CopiedToast } from './CopiedToast';
+import { CopyTextIcon } from './icons';
 
 import type { WorkoutSummaryOut } from '../api/types';
 import { type Unit, volumeText, weightLabel } from '../domain/units';
@@ -40,6 +50,9 @@ import { useThemed } from '../theme/ThemeProvider';
 import { workoutLabel } from '../i18n/defaultLabels';
 
 type Layout = 'compact' | 'standard' | 'detailed';
+type Mode = 'image' | 'text';
+
+const TOAST_MS = 1600;
 
 type Props = {
   visible: boolean;
@@ -120,8 +133,61 @@ export function ShareWorkoutSheet({ visible, summary, onClose }: Props) {
   const [layout, setLayout] = useState<Layout>('standard');
   const [busy, setBusy] = useState(false);
   const viewShotRef = useRef<ViewShotRef>(null);
+  const unit = useWeightUnit();
+  // STX-04: Image (today's card, the default) or Text (the same workout as plain text).
+  const [mode, setMode] = useState<Mode>('image');
+  const [shareWorkout, setShareWorkout] = useState<ShareWorkout | null>(null);
+  const [copied, setCopied] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const workoutId = summary?.workout.id ?? null;
+
+  useEffect(() => {
+    if (visible) {
+      setMode('image');
+      setCopied(false);
+    }
+  }, [visible]);
+
+  // The text is read when Text is first chosen, and again for another workout.
+  useEffect(() => {
+    setShareWorkout(null);
+  }, [workoutId]);
+  useEffect(() => {
+    if (mode !== 'text' || !workoutId || shareWorkout) return;
+    let alive = true;
+    getShareWorkout(workoutId)
+      .then((w) => alive && setShareWorkout(w))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [mode, workoutId, shareWorkout]);
+
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
+
+  const text = shareWorkout ? workoutText(shareWorkout, unit, getLang()) : '';
 
   const disabled = summary == null;
+
+  const onCopyText = async () => {
+    if (!text) return;
+    await Clipboard.setStringAsync(text);
+    haptics.light();
+    setCopied(true);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setCopied(false), TOAST_MS);
+  };
+
+  const onShareText = async () => {
+    if (!text) return;
+    try {
+      await Share.share({ message: text });
+    } catch {
+      // a dismissed share sheet is not an error worth showing
+    }
+  };
 
   const capture = async (): Promise<string | null> => {
     const node = viewShotRef.current;
@@ -225,55 +291,113 @@ export function ShareWorkoutSheet({ visible, summary, onClose }: Props) {
       <View style={styles.body}>
         {summary ? (
           <>
-            <ViewShot
-              ref={viewShotRef}
-              options={{ format: 'png', quality: 1, result: 'tmpfile' }}
-              style={styles.previewShot}
-            >
-              <PreviewCard layout={layout} summary={summary} />
-            </ViewShot>
-
-            <View style={styles.chipsRow}>
-              {LAYOUTS.map((l) => {
-                const active = l.key === layout;
+            <View style={styles.modeSwitch} accessibilityRole="radiogroup">
+              {(['image', 'text'] as const).map((m) => {
+                const on = m === mode;
                 return (
                   <Pressable
-                    key={l.key}
-                    onPress={() => setLayout(l.key)}
-                    style={[styles.chip, active && styles.chipActive]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
+                    key={m}
+                    onPress={() => {
+                      if (!on) haptics.light();
+                      setMode(m);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    style={[styles.modeBtn, on && styles.modeBtnOn]}
                   >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {t(l.label)}
+                    <Text style={[styles.modeText, on && styles.modeTextOn]}>
+                      {t(m === 'image' ? 'shareText.image' : 'shareText.text')}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            <View style={styles.actionsRow}>
-              <PressableScale
-                onPress={onSaveImage}
-                disabled={busy}
-                style={[styles.saveBtn, busy && styles.actionDisabled]}
-                accessibilityRole="button"
-                accessibilityLabel={t('share.saveLabel')}
-              >
-                <DownloadIcon tint={color.text1} />
-                <Text style={styles.saveBtnText}>{t('share.saveImage')}</Text>
-              </PressableScale>
-              <PressableScale
-                onPress={onShare}
-                disabled={busy}
-                style={[styles.shareBtn, busy && styles.actionDisabled]}
-                accessibilityRole="button"
-                accessibilityLabel={t('share.shareLabel')}
-              >
-                <ShareIcon tint={color.accentFg} />
-                <Text style={styles.shareBtnText}>{t('share.shareButton')}</Text>
-              </PressableScale>
-            </View>
+            {mode === 'text' ? (
+              <>
+                <ScrollView
+                  style={[styles.previewShot, styles.textPreview]}
+                  contentContainerStyle={styles.textPreviewContent}
+                  accessibilityLabel={t('shareText.preview')}
+                >
+                  <Text style={styles.previewText} selectable>{text}</Text>
+                </ScrollView>
+                <View style={styles.actionsRow}>
+                  <CopiedToast visible={copied} bottom={50 + 12} />
+                  <PressableScale
+                    onPress={onCopyText}
+                    disabled={!text}
+                    style={[styles.saveBtn, styles.textSaveBtn, !text && styles.actionDisabled]}
+                    accessibilityRole="button"
+                  >
+                    <CopyTextIcon color={color.text1} />
+                    <Text style={styles.saveBtnText}>{t('shareText.copy')}</Text>
+                  </PressableScale>
+                  <PressableScale
+                    onPress={onShareText}
+                    disabled={!text}
+                    style={[styles.shareBtn, !text && styles.actionDisabled]}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('share.shareLabel')}
+                  >
+                    <ShareIcon tint={color.accentFg} />
+                    <Text style={styles.shareBtnText}>{t('share.shareButton')}</Text>
+                  </PressableScale>
+                </View>
+              </>
+            ) : (
+              <>
+                <ViewShot
+                  ref={viewShotRef}
+                  options={{ format: 'png', quality: 1, result: 'tmpfile' }}
+                  style={styles.previewShot}
+                >
+                  <PreviewCard layout={layout} summary={summary} />
+                </ViewShot>
+
+                <View style={styles.chipsRow}>
+                  {LAYOUTS.map((l) => {
+                    const active = l.key === layout;
+                    return (
+                      <Pressable
+                        key={l.key}
+                        onPress={() => setLayout(l.key)}
+                        style={[styles.chip, active && styles.chipActive]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                          {t(l.label)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.actionsRow}>
+                  <PressableScale
+                    onPress={onSaveImage}
+                    disabled={busy}
+                    style={[styles.saveBtn, busy && styles.actionDisabled]}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('share.saveLabel')}
+                  >
+                    <DownloadIcon tint={color.text1} />
+                    <Text style={styles.saveBtnText}>{t('share.saveImage')}</Text>
+                  </PressableScale>
+                  <PressableScale
+                    onPress={onShare}
+                    disabled={busy}
+                    style={[styles.shareBtn, busy && styles.actionDisabled]}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('share.shareLabel')}
+                  >
+                    <ShareIcon tint={color.accentFg} />
+                    <Text style={styles.shareBtnText}>{t('share.shareButton')}</Text>
+                  </PressableScale>
+                </View>
+              </>
+            )}
           </>
         ) : (
           <>
@@ -549,6 +673,51 @@ const styles = themed(() =>
     },
     actionDisabled: {
       opacity: 0.5,
+    },
+    modeSwitch: {
+      flexDirection: 'row',
+      gap: 3,
+      padding: 3,
+      borderRadius: 11,
+      backgroundColor: color.surface2,
+      borderWidth: 1,
+      borderColor: color.border,
+      marginBottom: 14,
+    },
+    modeBtn: {
+      flex: 1,
+      height: 34,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modeBtnOn: {
+      backgroundColor: color.surface1,
+    },
+    modeText: {
+      fontFamily: font.titleSemi,
+      fontSize: 13.5,
+      color: color.text2,
+    },
+    modeTextOn: {
+      color: color.text1,
+    },
+    textPreview: {
+      backgroundColor: color.surface2,
+      borderRadius: 20,
+    },
+    textPreviewContent: {
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+    },
+    previewText: {
+      fontFamily: font.monoRegular,
+      fontSize: 11.5,
+      lineHeight: 17,
+      color: color.text1,
+    },
+    textSaveBtn: {
+      backgroundColor: color.surface2,
     },
     disabledText: {
       color: color.text3,

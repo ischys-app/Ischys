@@ -30,7 +30,7 @@ import * as Clipboard from 'expo-clipboard';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
 
 import { getShareWorkout } from '../data/shareTextRepo';
-import { workoutText, type ShareWorkout } from '../domain/shareText';
+import { singleWorkoutText, type ShareWorkout } from '../domain/shareText';
 import { getLang } from '../i18n/current';
 import { haptics } from '../lib/haptics';
 import { CopiedToast } from './CopiedToast';
@@ -145,6 +145,8 @@ export function ShareWorkoutSheet({ visible, summary, onClose }: Props) {
     if (visible) {
       setMode('image');
       setCopied(false);
+      // Re-read on every opening: the workout may have been edited since.
+      setShareWorkout(null);
     }
   }, [visible]);
 
@@ -167,7 +169,7 @@ export function ShareWorkoutSheet({ visible, summary, onClose }: Props) {
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
-  const text = shareWorkout ? workoutText(shareWorkout, unit, getLang()) : '';
+  const text = shareWorkout ? singleWorkoutText(shareWorkout, unit, getLang()) : '';
 
   const disabled = summary == null;
 

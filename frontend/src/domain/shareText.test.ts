@@ -7,6 +7,7 @@ import {
   inRange,
   rangeStart,
   rangeText,
+  singleWorkoutText,
   workoutText,
   type ShareExercise,
   type ShareSet,
@@ -178,4 +179,13 @@ test('rangeText follows the language for its copy', () => {
   const lines = rangeText([wo(new Date(2026, 11, 16, 7))], 'today', NOW, 'kg', 'es').split('\n');
   assert.equal(lines[0], 'Ischys · Hoy');
   assert.ok(lines[2].startsWith('Series:'));
+});
+
+test('singleWorkoutText: title with the date, the legend, then the workout', () => {
+  const mon = wo(new Date(2026, 11, 14, 18), { exercises: [ex({ sets: [set({ weightKg: 60, reps: 5 })] })] });
+  const text = singleWorkoutText(mon, 'kg', 'en');
+  assert.equal(
+    text,
+    [`Ischys · ${fmtLongDay(new Date(2026, 11, 14, 18), 'en')}`, 'Sets: W warm-up, D drop set, F to failure; numbered sets are working sets.', '', workoutText(mon, 'kg', 'en')].join('\n'),
+  );
 });

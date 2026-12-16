@@ -88,3 +88,10 @@ export function rangeText(ws: ShareWorkout[], range: ShareRange, now: Date, unit
   const header = [`Ischys · ${title}`, `${span} · ${tr('shareText.workouts', { count: list.length })}`, tr('shareText.legend')].join('\n');
   return [header, ...list.map((w) => workoutText(w, unit, lang))].join('\n\n');
 }
+
+/** One workout on its own (the Share workout sheet's Text mode): a title with its date, the legend, the workout. */
+export function singleWorkoutText(w: ShareWorkout, unit: Unit, lang: Lang): string {
+  const tr = tFor(lang);
+  const header = [`Ischys · ${fmtLongDay(new Date(w.startedAt), lang)}`, tr('shareText.legend')].join('\n');
+  return `${header}\n\n${workoutText(w, unit, lang)}`;
+}

@@ -466,3 +466,22 @@ export function LockIcon({ size = 13, color, strokeWidth = 2.2 }: IconProps) {
     </Svg>
   );
 }
+
+/** Share (box with an up arrow): History header and the share-as-text sheet (STX). */
+export function ShareIcon({ size = 17, color, strokeWidth = 2.2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4 12v7a1 1 0 001 1h14a1 1 0 001-1v-7M16 6l-4-4-4 4M12 2v13" stroke={color} strokeWidth={strokeWidth} {...common} />
+    </Svg>
+  );
+}
+
+/** Copy (two sheets), the share-as-text sheet's Copy button (STX-02). */
+export function CopyTextIcon({ size = 16, color, strokeWidth = 2.2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={9} y={9} width={11} height={11} rx={2} stroke={color} strokeWidth={strokeWidth} {...common} />
+      <Path d="M5 15V5a1 1 0 011-1h10" stroke={color} strokeWidth={strokeWidth} {...common} />
+    </Svg>
+  );
+}

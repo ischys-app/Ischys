@@ -107,6 +107,9 @@ test('known single-form count keys declare their count variable', () => {
 
 /** Single-form entries with a placeholder that are deliberately not tagged `plural`, with the reason. */
 const NOT_A_COUNT: Record<string, string> = {
+  "shareText.note": "name, label or text value, not a count",
+  "shareText.hm": "name, label or text value, not a count",
+  "shareText.m": "name, label or text value, not a count",
   "ago.minutes": "abbreviated unit (m), no noun to agree",
   "ago.hours": "abbreviated unit (h), no noun to agree",
   "ago.days": "abbreviated unit (d), no noun to agree",

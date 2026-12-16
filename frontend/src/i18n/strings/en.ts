@@ -261,6 +261,102 @@ export const strings: Record<string, StringDef> = {
     note: 'Right side of the History header; total number of completed workouts. Max 16 characters.',
     plural: 'count',
   },
+  'shareText.button': {
+    en: 'Share as text',
+    note: 'Accessibility label of the share button in the History header.',
+  },
+  'shareText.title': {
+    en: 'Share as text',
+    note: 'Title of the share-as-text sheet. Max 24 characters.',
+  },
+  'shareText.sub': {
+    en: 'Your workouts as plain text, ready to paste anywhere.',
+    note: 'Line under the sheet title.',
+  },
+  'shareText.today': {
+    en: 'Today',
+    note: 'Range button. Max 12 characters. Also the title line of the shared text.',
+  },
+  'shareText.week': {
+    en: 'This week',
+    note: 'Range button (Monday to now). Max 12 characters. Also the title line of the shared text.',
+  },
+  'shareText.month': {
+    en: 'This month',
+    note: 'Range button (the 1st to now). Max 12 characters.',
+  },
+  'shareText.preview': {
+    en: 'Preview',
+    note: 'Small capitals label above the text preview.',
+  },
+  'shareText.emptyToday': {
+    en: 'No workouts today',
+    note: 'Empty preview title.',
+  },
+  'shareText.emptyWeek': {
+    en: 'No workouts this week',
+    note: 'Empty preview title.',
+  },
+  'shareText.emptyMonth': {
+    en: 'No workouts this month',
+    note: 'Empty preview title.',
+  },
+  'shareText.emptySub': {
+    en: 'Pick a longer range, or finish a workout first.',
+    note: 'Empty preview body.',
+  },
+  'shareText.copy': {
+    en: 'Copy',
+    note: 'Button that copies the text. Max 10 characters.',
+  },
+  'shareText.copied': {
+    en: 'Copied',
+    note: 'Toast after copying.',
+  },
+  'shareText.image': {
+    en: 'Image',
+    note: 'Share workout sheet switch: the image card.',
+  },
+  'shareText.text': {
+    en: 'Text',
+    note: 'Share workout sheet switch: plain text.',
+  },
+  'shareText.legend': {
+    en: 'Sets: W warm-up, D drop set, F to failure; numbered sets are working sets.',
+    note: 'Line in the shared text. Keep W, D and F as the letters the app shows.',
+  },
+  'shareText.note': {
+    en: 'Note: {text}',
+    note: 'Line in the shared text; {text} is the user\'s note.',
+  },
+  'shareText.bodyweight': {
+    en: 'bodyweight',
+    note: 'Weight of a bodyweight set in the shared text, lower case.',
+  },
+  'shareText.reps_one': {
+    en: '{count} rep',
+    note: 'A set with no weight in the shared text, singular.',
+  },
+  'shareText.reps_other': {
+    en: '{count} reps',
+    note: 'A set with no weight in the shared text, plural.',
+  },
+  'shareText.workouts_one': {
+    en: '{count} workout',
+    note: 'Count under a range button and in the shared text, singular. Max 14 characters.',
+  },
+  'shareText.workouts_other': {
+    en: '{count} workouts',
+    note: 'Count under a range button and in the shared text, plural. Max 14 characters.',
+  },
+  'shareText.hm': {
+    en: '{h}h {m}m',
+    note: 'Workout duration over an hour in the shared text, e.g. 1h 05m.',
+  },
+  'shareText.m': {
+    en: '{m}m',
+    note: 'Workout duration under an hour.',
+  },
   'history.emptyTitle': {
     en: 'No workouts yet',
     note: 'Title of the History empty state.',

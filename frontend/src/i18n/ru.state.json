@@ -9473,5 +9473,145 @@
     "enHash": "ce674ed9871b38b7",
     "status": "manual",
     "ruHash": "0ef74f83247eb28b"
+  },
+  "ui:shareText.button": {
+    "enHash": "00d7be0b4789aee4",
+    "status": "manual",
+    "ruHash": "18579c0e75e7b0ea"
+  },
+  "ui:shareText.title": {
+    "enHash": "00d7be0b4789aee4",
+    "status": "manual",
+    "ruHash": "18579c0e75e7b0ea"
+  },
+  "ui:shareText.sub": {
+    "enHash": "b35e6f2fd7444ef4",
+    "status": "manual",
+    "ruHash": "a57a88daf57d96a3"
+  },
+  "ui:shareText.today": {
+    "enHash": "2b065c7c9ce466e5",
+    "status": "manual",
+    "ruHash": "b688b4c0d7836656"
+  },
+  "ui:shareText.week": {
+    "enHash": "8c4eef5ab2532515",
+    "status": "manual",
+    "ruHash": "42ef698de633e3d3"
+  },
+  "ui:shareText.month": {
+    "enHash": "fd787ef3d46c9b82",
+    "status": "manual",
+    "ruHash": "30c06250535e1dc0"
+  },
+  "ui:shareText.preview": {
+    "enHash": "324b134f57c70c72",
+    "status": "manual",
+    "ruHash": "32060a34f5be5747"
+  },
+  "ui:shareText.emptyToday": {
+    "enHash": "216ba39e2bf5a554",
+    "status": "manual",
+    "ruHash": "a1d699019d323450"
+  },
+  "ui:shareText.emptyWeek": {
+    "enHash": "fbaa713246a76fed",
+    "status": "manual",
+    "ruHash": "dd42555c8fd6a8a9"
+  },
+  "ui:shareText.emptyMonth": {
+    "enHash": "f0f73edcebbb5e83",
+    "status": "manual",
+    "ruHash": "6b0cc0ec9b8ef739"
+  },
+  "ui:shareText.emptySub": {
+    "enHash": "50177ca8288e1dab",
+    "status": "manual",
+    "ruHash": "2c088c65c495232e"
+  },
+  "ui:shareText.copy": {
+    "enHash": "e21f935f11d7e966",
+    "status": "manual",
+    "ruHash": "1ecddf40bfeb28ab"
+  },
+  "ui:shareText.copied": {
+    "enHash": "8d525e5f158b9afe",
+    "status": "manual",
+    "ruHash": "d2d08c715ee66cbd"
+  },
+  "ui:shareText.image": {
+    "enHash": "1aa4cb0bcca76e92",
+    "status": "manual",
+    "ruHash": "a02924da692d216a"
+  },
+  "ui:shareText.text": {
+    "enHash": "71988c4d8e0803ba",
+    "status": "manual",
+    "ruHash": "3091aca226efa497"
+  },
+  "ui:shareText.legend": {
+    "enHash": "b3284cfadb352823",
+    "status": "manual",
+    "ruHash": "dec1c99e0634d7bf"
+  },
+  "ui:shareText.note": {
+    "enHash": "4382b03801506aee",
+    "status": "manual",
+    "ruHash": "39a2488cfa57097c"
+  },
+  "ui:shareText.bodyweight": {
+    "enHash": "23742cb15bf3e96a",
+    "status": "manual",
+    "ruHash": "05cd771f9dc4e2d6"
+  },
+  "ui:shareText.reps_one": {
+    "enHash": "c0ddf984605e6363",
+    "status": "manual",
+    "ruHash": "52ec8fbcb6451ef5"
+  },
+  "ui:shareText.reps_few": {
+    "enHash": "f9ab0332d33cb7ad",
+    "status": "manual",
+    "ruHash": "87aa90ddca780863"
+  },
+  "ui:shareText.reps_many": {
+    "enHash": "f9ab0332d33cb7ad",
+    "status": "manual",
+    "ruHash": "47fb0eaa819632a5"
+  },
+  "ui:shareText.reps_other": {
+    "enHash": "f9ab0332d33cb7ad",
+    "status": "manual",
+    "ruHash": "87aa90ddca780863"
+  },
+  "ui:shareText.hm": {
+    "enHash": "8726ff1aab2a4e69",
+    "status": "manual",
+    "ruHash": "08a9831363491551"
+  },
+  "ui:shareText.m": {
+    "enHash": "7998930982af2136",
+    "status": "manual",
+    "ruHash": "8d281fe61e377dbd"
+  },
+  "ui:shareText.workouts_one": {
+    "enHash": "8b2eb3c3b61b5460",
+    "status": "manual",
+    "ruHash": "bbe1953d3e9ba4b9"
+  },
+  "ui:shareText.workouts_few": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "ruHash": "482b0d3e3904bbb9"
+  },
+  "ui:shareText.workouts_many": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "ruHash": "09a234d483d5e389"
+  },
+  "ui:shareText.workouts_other": {
+    "enHash": "e4a0ba6701114c66",
+    "status": "manual",
+    "ruHash": "482b0d3e3904bbb9"
   }
 }

@@ -50,7 +50,7 @@ export function ExerciseAvatar({
         ]}
       >
         <ExerciseArt
-          frames={art.frames}
+          frames={art.frames.slice(0, 1)}
           viewBox={art.viewBox}
           size={Math.round(size * 0.94)}
           tint={color.text1}

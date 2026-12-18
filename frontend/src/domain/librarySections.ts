@@ -8,7 +8,8 @@
  * LIVE set to the rows' stars and the chip, so starring or unstarring a row
  * never makes rows jump under the finger.
  */
-import { compareLabels, indexLetter } from '../data/labels.ts';
+import type { ExerciseOut } from '../api/types.ts';
+import { compareLabels, filterExercises, indexLetter } from '../data/labels.ts';
 import type { Lang } from '../i18n/locale.ts';
 import { rankByUsage, type ExerciseUsage } from './exerciseRanking.ts';
 
@@ -19,7 +20,7 @@ export const FAVOURITES = '__favourites__';
 /** How many trained lifts the shortcut section shows before it stops being one. */
 export const TOP_LIFTS = 12;
 
-export type Section<T> = { title: string; data: T[] };
+export type Section<T> = { key: string; title: string; data: T[] };
 
 /** Group by the index letter of `name` (pinyin initial under zh-Hans), letters in order. */
 export function groupByLetter<T extends { name: string }>(items: readonly T[], lang: Lang): Section<T>[] {
@@ -33,7 +34,7 @@ export function groupByLetter<T extends { name: string }>(items: readonly T[], l
   const cmp = compareLabels(lang);
   return [...byLetter.entries()]
     .sort(([a], [b]) => cmp(a, b))
-    .map(([title, data]) => ({ title, data }));
+    .map(([title, data]) => ({ key: 'letter:' + title, title, data }));
 }
 
 /** The rows a filter keeps: Favourites keeps the favourites; any other filter is applied upstream. */
@@ -43,6 +44,18 @@ export function visibleExercises<T extends { id: string }>(
   favouriteIds: ReadonlySet<string>,
 ): T[] {
   return filter === FAVOURITES ? list.filter((e) => favouriteIds.has(e.id)) : [...list];
+}
+
+/** Preserve order and object identities across successive searches. */
+export function filterLibrary(
+  catalog: readonly ExerciseOut[],
+  filter: string,
+  favourites: ReadonlySet<string>,
+  search: string,
+): ExerciseOut[] {
+  const categoryId = filter === ALL || filter === FAVOURITES ? undefined : filter;
+  const rows = filterExercises(catalog, { search, categoryId });
+  return filter === FAVOURITES ? visibleExercises(rows, filter, favourites) : rows;
 }
 
 /**
@@ -66,9 +79,9 @@ export function buildSections<T extends { id: string; name: string }>(o: {
   const out: Section<T>[] = [];
   const cmp = compareLabels(o.lang);
   const favourites = o.exercises.filter((e) => o.favouriteIds.has(e.id)).sort((a, b) => cmp(a.name, b.name));
-  if (favourites.length > 0) out.push({ title: o.titles.favourites, data: favourites });
+  if (favourites.length > 0) out.push({ key: FAVOURITES, title: o.titles.favourites, data: favourites });
   const top = rankByUsage(o.exercises, o.usage, { now: o.now, limit: TOP_LIFTS });
-  if (top.length > 0) out.push({ title: o.titles.yourLifts, data: top });
+  if (top.length > 0) out.push({ key: 'lifts', title: o.titles.yourLifts, data: top });
   return [...out, ...letters];
 }
 

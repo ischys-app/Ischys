@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ALL, FAVOURITES, buildSections, emptyState, showFavouritesChip, visibleExercises, withFavourite } from './librarySections.ts';
+import { ALL, FAVOURITES, buildSections, emptyState, filterLibrary, showFavouritesChip, visibleExercises, withFavourite } from './librarySections.ts';
 
 const ex = (id: string, name = id) => ({ id, name });
 const list = [ex('a', 'Bench Press'), ex('b', 'Arnold Press'), ex('c', 'Curl'), ex('d', 'Face Pull')];
@@ -71,4 +71,27 @@ test('sections built from a snapshot do not move when the live set changes', () 
   const s = buildSections({ ...base, favouriteIds: snapshot });
   assert.deepEqual(s[0].data.map((e) => e.id), ['a', 'd']);
   assert.equal(live.has('a'), false);
+});
+
+test('search keeps the same letter section when shortcuts disappear', () => {
+  const initial = buildSections(base);
+  const searched = buildSections({ ...base, query: 'bench', exercises: [list[0]] });
+  assert.equal(searched[0].key, initial.find((x) => x.title === 'B')!.key);
+  assert.equal(new Set(initial.map((x) => x.key)).size, initial.length);
+});
+
+test('successive picker searches reuse rows and respect favourites and categories', () => {
+  const bench = {
+    id: 'a', name: '卧推', englishName: 'Bench Press', initials: 'BP',
+    equipment: 'barbell', kind: 'weighted' as const,
+    category: { id: 'chest', name: '胸', englishName: 'Chest' },
+  };
+  const other = { ...bench, id: 'b', name: '推举', englishName: 'Shoulder Press', category: null };
+  const catalog = [bench, other];
+  const favs = new Set(['b']);
+  assert.equal(filterLibrary(catalog, ALL, favs, '卧')[0], bench);
+  assert.deepEqual(filterLibrary(catalog, 'chest', favs, 'press'), [bench]);
+  assert.deepEqual(filterLibrary(catalog, FAVOURITES, favs, '推'), [other]);
+  assert.deepEqual(filterLibrary(catalog, ALL, favs, 'zzz'), []);
+  assert.deepEqual(filterLibrary(catalog, ALL, favs, ''), [bench, other]);
 });

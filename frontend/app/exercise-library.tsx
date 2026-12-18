@@ -5,7 +5,7 @@
  * Source-of-truth: export/ischys-app/Exercise Library.dc.html.
  */
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -46,7 +46,7 @@ import {
   emptyState,
   FAVOURITES,
   showFavouritesChip,
-  visibleExercises,
+  filterLibrary,
   withFavourite,
 } from '../src/domain/librarySections';
 import { registerPicker } from '../src/lib/exercisePicker';
@@ -92,10 +92,7 @@ export default function ExerciseLibrary() {
   const [categories, setCategories] = useState<CategoryOut[]>([]);
   const [exercises, setExercises] = useState<ExerciseOut[]>([]);
   const [usage, setUsage] = useState<Map<string, { sessions: number; lastAt: number }>>(new Map());
-  // Keyed by exercise id, holding the whole `ExerciseOut`. Storing the objects
-  // (not just ids) is what lets a pick made under an earlier search survive:
-  // `exercises` is the *filtered* result set, so a later query drops the row a
-  // selection was made from and an id-only set could no longer resolve it.
+  // Keep selections across searches, including hidden rows.
   // Insertion order is the add order.
   const [selected, setSelected] = useState<Map<string, ExerciseOut>>(new Map());
   const selectedRef = useRef(selected);
@@ -138,7 +135,7 @@ export default function ExerciseLibrary() {
     });
   }, []);
 
-  // Debounce search input by 300ms so we don't re-run the local query on every keystroke.
+  // Debounce filtering and rebuilding sections while typing.
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(t);
@@ -161,15 +158,12 @@ export default function ExerciseLibrary() {
     };
   }, []);
 
-  // Fetch exercises on mount, search change, and category change.
+  // Hydrate once per focus. Searches reuse the sorted objects.
   const fetchExercises = useCallback(async (signal: { cancelled: boolean }) => {
     setLoading(true);
     setError(null);
     try {
-      const list = await listExercises({
-        search: debouncedQuery || undefined,
-        categoryId: filter !== ALL && filter !== FAVOURITES ? filter : undefined,
-      });
+      const list = await listExercises();
       if (signal.cancelled) return;
       setExercises(list);
       // An exercise edited from here (Detail, then Edit) must be handed back
@@ -188,11 +182,8 @@ export default function ExerciseLibrary() {
     } finally {
       if (!signal.cancelled) setLoading(false);
     }
-  }, [debouncedQuery, filter]);
+  }, []);
 
-  // Refetch on focus AND on debounced query / filter changes. `useFocusEffect`
-  // covers the initial mount too, so no separate `useEffect` is needed
-  // (avoids a duplicate exercises query on first render).
   useFocusEffect(
     useCallback(() => {
       const signal = { cancelled: false };
@@ -202,7 +193,7 @@ export default function ExerciseLibrary() {
         .then((ids) => {
           if (signal.cancelled) return;
           setFavIds(ids);
-          setSectionFavIds(new Set(ids));
+          setSectionFavIds(ids);
         })
         .catch(() => {
           // No favourites is a fine answer: no section, no chip.
@@ -227,15 +218,15 @@ export default function ExerciseLibrary() {
   // A search or filter change is when the FAVOURITES section may catch up
   // with stars toggled since the last snapshot.
   useEffect(() => {
-    setSectionFavIds(new Set(favIdsRef.current));
+    setSectionFavIds(favIdsRef.current);
   }, [debouncedQuery, filter]);
 
   // Sections: favourites, then the lifts this user actually trains, then the
   // whole catalog A-Z (see domain/librarySections). The alphabet keeps every
   // exercise — "I know it starts with B" is still how you find something.
   const visible = useMemo(
-    () => visibleExercises(exercises, filter, sectionFavIds),
-    [exercises, filter, sectionFavIds],
+    () => filterLibrary(exercises, filter, sectionFavIds, debouncedQuery),
+    [exercises, filter, sectionFavIds, debouncedQuery],
   );
   const sections = useMemo(
     () =>
@@ -293,6 +284,20 @@ export default function ExerciseLibrary() {
       toggle,
     });
   }, [browseMode, toggle]);
+
+  const renderRow = useCallback(
+    ({ item }: { item: ExerciseOut }) => (
+      <ExerciseRow
+        exercise={item}
+        favourite={favIds.has(item.id)}
+        selected={selected.has(item.id)}
+        selectable={!browseMode}
+        onToggle={toggle}
+        onToggleFavourite={toggleFavourite}
+      />
+    ),
+    [favIds, selected, browseMode, toggle, toggleFavourite],
+  );
 
   const addingRef = useRef(false);
   const handleAdd = async (asSuperset = false) => {
@@ -374,6 +379,8 @@ export default function ExerciseLibrary() {
       <SectionList
         style={styles.scroll}
         sections={sections}
+        windowSize={5}
+        maxToRenderPerBatch={6}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{
           paddingTop: headerBottom,
@@ -385,17 +392,8 @@ export default function ExerciseLibrary() {
         // The catalog is static while a query stands, so a row only re-renders
         // when its own selection or star changes.
         extraData={favIds}
-        renderItem={({ item }) => (
-          <ExerciseRow
-            exercise={item}
-            favourite={favIds.has(item.id)}
-            selected={selected.has(item.id)}
-            selectable={!browseMode}
-            onToggle={() => toggle(item)}
-            onToggleFavourite={() => toggleFavourite(item)}
-          />
-        )}
-        ItemSeparatorComponent={() => <View style={styles.rowGap} />}
+        renderItem={renderRow}
+        ItemSeparatorComponent={RowGap}
         renderSectionHeader={({ section }) => (
           <Text style={styles.groupLabel}>{upperDisplay(section.title)}</Text>
         )}
@@ -557,6 +555,13 @@ export default function ExerciseLibrary() {
   );
 }
 
+// On Android, a row can disappear mid-press as search results change. Keep
+// the pressed background, without a Reanimated spring targeting a removed
+// view during SVG draw events (#186).
+const RowPressable = Platform.OS === 'android'
+  ? Pressable
+  : (props: React.ComponentProps<typeof PressableScale>) => <PressableScale {...props} activeScale={0.985} />;
+
 /**
  * Row: 44dp initials avatar, name + meta, and a 44×44 checkbox tap target.
  *
@@ -564,7 +569,7 @@ export default function ExerciseLibrary() {
  * exercise. It shows a chevron rather than a checkbox that would either lie or,
  * as it once did, quietly navigate instead of ticking.
  */
-function ExerciseRow({
+const ExerciseRow = memo(function ExerciseRow({
   exercise,
   favourite,
   selected,
@@ -577,9 +582,9 @@ function ExerciseRow({
   favourite: boolean;
   selected: boolean;
   selectable: boolean;
-  onToggle: () => void;
+  onToggle: (exercise: ExerciseOut) => void;
   /** Long-press, in browse and add modes alike. */
-  onToggleFavourite: () => void;
+  onToggleFavourite: (exercise: ExerciseOut) => void;
 }) {
   useThemed();
   const router = useRouter();
@@ -601,10 +606,9 @@ function ExerciseRow({
     // which is the more common intent on a screen called Add Exercise.
     // A long-press favourites instead; Pressable then skips onPress, so it
     // never also selects or opens the row.
-    <PressableScale
-      activeScale={0.985}
-      onPress={selectable ? onToggle : openDetail}
-      onLongPress={onToggleFavourite}
+    <RowPressable
+      onPress={selectable ? () => onToggle(exercise) : openDetail}
+      onLongPress={() => onToggleFavourite(exercise)}
       // Press-in waits 100ms: a scroll that starts on a row takes the touch
       // before then, so the rows under the thumb don't flash and shrink. A
       // quicker tap still shows its press on release. The long-press timer
@@ -626,7 +630,7 @@ function ExerciseRow({
         },
       ]}
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'favourite') onToggleFavourite();
+        if (e.nativeEvent.actionName === 'favourite') onToggleFavourite(exercise);
       }}
       accessibilityRole="button"
       accessibilityState={selectable ? { selected } : undefined}
@@ -694,8 +698,12 @@ function ExerciseRow({
           <ChevronRightIcon size={14} color={color.text3} strokeWidth={2.4} />
         </View>
       )}
-    </PressableScale>
+    </RowPressable>
   );
+});
+
+function RowGap() {
+  return <View style={styles.rowGap} />;
 }
 
 const styles = themed(() =>

@@ -93,9 +93,16 @@ export function ExerciseArt({
     return () => clearInterval(timer);
   }, [looping, frames.length]);
 
+  // A still mounts only the frame it shows. The hidden frames would still be
+  // drawn, and every path react-native-svg draws for the first time dispatches
+  // an event, which on Android is when Reanimated flushes its pending updates
+  // (#186). In a list of avatars that is two or three times the work for
+  // nothing on screen.
+  const shown = looping ? frames : frames.slice(0, 1);
+
   return (
     <View style={[{ width: size, height: size }, style]} pointerEvents="none">
-      {frames.map((d, i) => (
+      {shown.map((d, i) => (
         <Animated.View
           key={i}
           style={[StyleSheet.absoluteFill, { opacity: opacities.current[i] }]}

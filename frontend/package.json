@@ -44,7 +44,7 @@
     "@types/react": "~19.2.2",
     "babel-plugin-inline-import": "^3.0.0",
     "drizzle-kit": "^0.31.11",
-    "typescript": "~6.0.3"
+    "typescript": "~7.1.2"
   },
   "scripts": {
     "start": "expo start",

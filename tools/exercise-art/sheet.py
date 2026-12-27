@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(HERE, "pylib"))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
 # design README: body text3, equipment text2, idle text2 at 28%, helper accent at 45%, main accent
-COL = dict(bg="#0A0A0B", card="#111113", body="#5B5B63", equip="#97979E", idle="#97979E", accent="#FF4A1C", text="#F4F4F5", sub="#97979E")
+COL = dict(shade="#6F6F75", bg="#0A0A0B", card="#111113", body="#5B5B63", equip="#97979E", idle="#97979E", accent="#FF4A1C", text="#F4F4F5", sub="#97979E")
 ALIASES = {"Soleus": ["Calves"], "Brachialis": ["Biceps"], "Serratus": ["Obliques"], "Abductors": ["Glutes"],
            "Shoulders": ["Front Delts", "Side Delts", "Rear Delts"]}
 
@@ -35,7 +35,7 @@ def uses():
 
 def frame_svg(f, main, helper, x, y, size, vb=1000):
     s = size / vb
-    out = [f'<g transform="translate({x},{y}) scale({s})"><path d="{f["body"]}" fill="{COL["body"]}"/><path d="{f["equipment"]}" fill="{COL["equip"]}"/>']
+    out = [f'<g transform="translate({x},{y}) scale({s})"><path d="{f["body"]}" fill="{COL["body"]}"/><path d="{f["equipment"]}" fill="{COL["equip"]}"/><path d="{f.get("shade", "")}" fill="{COL["shade"]}"/>']
     for want in (0, 1, 2):
         for r, d in f["regions"].items():
             role = 2 if r in main else 1 if r in helper else 0

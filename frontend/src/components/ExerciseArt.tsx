@@ -63,6 +63,7 @@ function Frame({
     <Svg width={size} height={size} viewBox={viewBox}>
       <Path d={frame.body} fill={colors.body} fillRule="evenodd" />
       {frame.equipment ? <Path d={frame.equipment} fill={colors.equipment} fillRule="evenodd" /> : null}
+      {frame.shade ? <Path d={frame.shade} fill={colors.equipmentShade} fillRule="evenodd" /> : null}
       {/* Idle under helper under main, so a lit muscle is never covered. The key
           carries the role: react-native-svg can keep a stale fill when only a
           prop changes, so a role change remounts the path. */}

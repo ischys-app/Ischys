@@ -25,6 +25,8 @@ def solid_points(solids):
     """Points that bound each solid."""
     out = []
     for s in solids:
+        if isinstance(s[-1], str) and len(s) > 1:      # a tone tag
+            s = s[:-1]
         if s[0] == "cyl":
             p0, p1, r = np.asarray(s[1], float), np.asarray(s[2], float), s[3]
             a = p1 - p0; a /= np.linalg.norm(a) + 1e-12

@@ -4,7 +4,8 @@ python3.13 trace.py [--work <dir>] <outdir> [slug ...]   writes or merges <outdi
 python3.13 trace.py --size <outdir>                      prints the size of what is there
 
 art.json: {"viewBox": [0, 0, 1000, 1000], "art": {slug: {"tight": [x, y, w, h],
-          "frames": [{"body": d, "equipment": d, "regions": {RegionName: d}}, ...]}}}
+          "frames": [{"body": d, "equipment": d, "shade": d, "regions": {RegionName: d}}, ...]}}}
+"shade" is the part of the equipment drawn in its darker tone, over "equipment".
 Paths are closed polylines on the integer grid: "M x y l dx dy dx dy ... z".
 """
 import sys, os, json
@@ -18,6 +19,8 @@ from shapely.ops import unary_union
 VB = 1000
 GAP = 1.5          # channel between neighbouring muscles
 MARGIN = 0.06      # around the tight box, each side (design README)
+HAND_CLOSE = 5.5   # gaps between fingers narrower than twice this are filled
+HAND_ROUND = 2.2   # and the hand's outline is rounded by this much
 
 
 def parts(g):
@@ -101,12 +104,24 @@ def mask_to_geom(mask, sigma=1.2):
     return unary_union(polys)
 
 
+def mitten(hand):
+    """A hand's outline with the gaps between its fingers filled and its corners rounded."""
+    return hand.buffer(HAND_CLOSE).buffer(-HAND_CLOSE - HAND_ROUND).buffer(HAND_ROUND)
+
+
 def trace_frame(z, lists):
     """One frame's lookup maps -> ({"body", "equipment", "regions"}, bounds)."""
     cx, cz, armw, front, body, equip = (z[k] for k in ("cx", "cz", "armw", "front", "body", "equip"))
     ax = np.abs(cx)
     res = body.shape[0] / VB
     sil = mask_to_geom(body, 1.4 * res)
+    mitt = None
+    if "hand" in z and z["hand"].any():
+        # Fingers are too small to draw one by one: close the gaps between them, so a hand is one
+        # smooth shape (a mitten when open, a fist when it grips).
+        hand = mask_to_geom(z["hand"], 1.2 * res)
+        mitt = mitten(hand)
+        sil = unary_union([sil, mitt])
     sil_in = sil.buffer(-1.75)
     by_region = {}
     for isfront, lst in lists.items():
@@ -132,18 +147,22 @@ def trace_frame(z, lists):
                 if not gm.is_empty:
                     by_region.setdefault(region, []).append(gm)
     eq = mask_to_geom(equip, 1.0 * res)
+    if mitt is not None:
+        eq = eq.difference(mitt.buffer(0.3))        # what the hand holds does not show through the fingers
     regions = {}
     for region, gs in by_region.items():
         d = "".join(path_of(x) for x in gs)
         if d:
             regions[region] = d
-    frame = {"body": path_of(sil, tol=1.0), "equipment": path_of(eq, tol=0.6, amin=1.5), "regions": regions}
+    sh = mask_to_geom(z["shade"], 1.0 * res).intersection(eq.buffer(-0.4)) if "shade" in z else Polygon()
+    frame = {"body": path_of(sil, tol=1.0), "equipment": path_of(eq, tol=0.6, amin=1.5),
+             "shade": path_of(sh, tol=0.6, amin=2.5), "regions": regions}
     bounds = [g.bounds for g in (sil, eq) if not g.is_empty]
     return frame, bounds
 
 
 def frame_bytes(f):
-    return len(f["body"]) + len(f["equipment"]) + sum(len(k) + len(d) + 6 for k, d in f["regions"].items())
+    return len(f["body"]) + len(f["equipment"]) + len(f.get("shade", "")) + sum(len(k) + len(d) + 6 for k, d in f["regions"].items())
 
 
 def load(outdir):

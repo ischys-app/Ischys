@@ -5,6 +5,9 @@ from typing import Callable
 ALL = {}
 
 
+import kit
+
+
 @dataclass
 class Recipe:
     slug: str
@@ -17,7 +20,10 @@ class Recipe:
 def add(slug, fn, yaw, el, scale=None, centre=None, ts=(0.0, 0.5, 1.0), note=""):
     if slug in ALL:
         raise ValueError(f"duplicate recipe {slug}")
-    ALL[slug] = Recipe(slug, fn, (yaw, el, scale, centre), ts, note)
+    def built(g, t, fn=fn):
+        v, eq = fn(g, t)
+        return v, kit.build(eq)
+    ALL[slug] = Recipe(slug, built, (yaw, el, scale, centre), ts, note)
 
 
 from . import squat, hinge, press, shoulder, pull, curl, fly, legs, core  # noqa: E402,F401

@@ -48,3 +48,29 @@ test('changing the accent changes main and helper, nothing else', () => {
   assert.equal(a.equipment, b.equipment);
   assert.equal(a.idle, b.idle);
 });
+
+test('equipment has a darker second tone, apart from the equipment and the body, dark and light', () => {
+  for (const c of [DARK_EMBER, { ...LIGHT, accent: '#D9380B' }, DARK_MONO, LIGHT_MONO]) {
+    const k = artColors(c);
+    assert.equal(new Set([k.equipment, k.equipmentShade, k.body]).size, 3);
+  }
+  assert.equal(artColors(DARK_EMBER).equipmentShade, '#707075');
+  assert.equal(artColors(DARK_EMBER).equipmentShade, artColors(DARK_LIME).equipmentShade);
+});
+
+const luma = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+test('equipment is clearly lighter than the body in both appearances, its shade between the two', () => {
+  for (const c of [DARK_EMBER, { ...LIGHT, accent: '#D9380B' }, LIGHT_MONO]) {
+    const k = artColors(c);
+    assert.ok(luma(k.equipment) - luma(k.body) >= 55, `${k.equipment} over ${k.body}`);
+    assert.ok(luma(k.equipmentShade) < luma(k.equipment) && luma(k.equipmentShade) > luma(k.body));
+  }
+  const light = artColors({ ...LIGHT, accent: '#D9380B' });
+  assert.equal(light.equipment, '#b1b1b6');
+  assert.equal(light.equipmentShade, '#94949a');
+  assert.equal(light.body, LIGHT.text3);
+});

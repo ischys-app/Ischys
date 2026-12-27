@@ -6,7 +6,7 @@
  * `src/data/exerciseArt*.generated.ts` (`npm run art:exercises`).
  *
  * A picture is three frames of one movement. Each frame is layers: the body,
- * the equipment, and one shape per muscle region, so the caller can light the
+ * the equipment (in two tones), and one shape per muscle region, so the caller can light the
  * regions the exercise works (domain/exerciseArtLit.ts).
  *
  * Coverage is deliberately partial, and a match is only made when the picture
@@ -35,6 +35,8 @@ export type ArtFrame = {
   body: string;
   /** Bars, benches, cables. Empty when the movement uses none. */
   equipment: string;
+  /** The part of the equipment drawn in its darker tone, over it: frames, recesses. Often empty. */
+  shade: string;
   /** One shape per visible muscle region. */
   regions: readonly (readonly [MuscleRegion, string])[];
 };

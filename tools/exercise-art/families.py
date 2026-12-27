@@ -44,16 +44,19 @@ def bar_centre(palms):
     return c
 
 
-def close_hands(p, kind="bar"):
+def close_hands(p, kind="bar", axis=None):
+    """Close both hands. A bar runs across the body unless axis says otherwise."""
+    if axis is None and kind == "bar":
+        axis = (1, 0, 0)
     for s, _ in SIDES:
-        p.grip(s, kind)
+        p.grip(s, kind, axis)
 
 
 def shift(solids, d):
     """Move solids by d."""
     d = np.asarray(d, float)
     return [(s[0], np.asarray(s[1], float) + d) +
-            ((np.asarray(s[2], float) + d, s[3]) if s[0] == "cyl" else tuple(s[2:])) for s in solids]
+            ((np.asarray(s[2], float) + d,) + tuple(s[3:]) if s[0] == "cyl" else tuple(s[2:])) for s in solids]
 
 
 def on_floor(m, solids):
@@ -111,7 +114,7 @@ def hold_dumbbells(p, axis=(0, 1, 0), dirs=None):
     for s, sx in SIDES:
         W, palm = p.arm_dirs(s, *(dirs or ((sx * 0.1, 0.05, -1), (sx * 0.12, -0.08, -1))))
         eq += kit.dumbbell(palm, axis)
-    close_hands(p, "handle")
+    close_hands(p, "handle", axis)
     return eq
 
 

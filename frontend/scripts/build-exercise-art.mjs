@@ -36,7 +36,7 @@ const HEADER = [
 ];
 
 const ART_TYPE =
-  'Record<string, { tight: readonly number[]; frames: readonly { body: string; equipment: string; regions: readonly (readonly [string, string])[] }[] }>';
+  'Record<string, { tight: readonly number[]; frames: readonly { body: string; equipment: string; shade: string; regions: readonly (readonly [string, string])[] }[] }>';
 
 /** The generated files, by file name. Throws when the tool output cannot be shipped. */
 export function buildExerciseArtSource() {
@@ -111,6 +111,7 @@ export function buildExerciseArtSource() {
         frames: a.frames.map((f) => ({
           body: f.body,
           equipment: f.equipment,
+          shade: f.shade ?? '',
           // In the domain's region order, so the same region draws at the same depth everywhere.
           regions: regions.filter((r) => f.regions[r]).map((r) => [r, f.regions[r]]),
         })),

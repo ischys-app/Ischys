@@ -38,6 +38,7 @@ test('frames: three per picture, known regions, integer polyline paths', () => {
       for (const frame of art.frames) {
         assert.match(frame.body, POLYLINES);
         if (frame.equipment) assert.match(frame.equipment, POLYLINES);
+        if (frame.shade) assert.match(frame.shade, POLYLINES);
         assert.ok(frame.regions.length > 0);
         for (const [region, d] of frame.regions) {
           assert.ok(known.has(region), region);
@@ -98,4 +99,12 @@ test('a pictured exercise carries the catalog muscles; an unknown one carries no
   assert.deepEqual([...m.secondary], squat.secondaryMuscleIds.map((id: string) => names.get(id)));
   assert.deepEqual(exerciseArtMuscles('nope'), { primary: null, secondary: [] });
   assert.deepEqual(exerciseArtMuscles(null), { primary: null, secondary: [] });
+});
+
+test('equipment carries its darker tone: a loaded bar has one, a bodyweight movement has none', () => {
+  const idOf = (recipe: string) => Object.keys(mapping).find((id) => mapping[id].recipe === recipe);
+  for (const f of FIGURES) {
+    for (const frame of exerciseArt(idOf('bench-press'), f)!.frames) assert.ok(frame.shade.length > 0);
+    for (const frame of exerciseArt(idOf('plank'), f)!.frames) assert.equal(frame.shade, '');
+  }
 });

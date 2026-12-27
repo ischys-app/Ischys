@@ -3,7 +3,7 @@
 Renders each recipe frame as lookup maps: for every pixel of the posed body, where that
 point sits on the standing reference body (x, z), how much it belongs to the arm, and
 whether it faces the front. Equipment is rendered as a separate mask.
-Writes <workdir>/<slug>_<frame>.npz with cx, cz, armw, front, body, equip.
+Writes <workdir>/<slug>_<frame>.npz with cx, cz, armw, front, body, equip, shade (the darker equipment tone), hand (the hands, wrist to fingertips).
 """
 import sys, os, math
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 import rig as RG
 import recipes
+import kit
 import view
 
 argv = sys.argv[sys.argv.index("--") + 1:]
@@ -75,7 +76,7 @@ for name in names:
         sc = bpy.context.scene
         me = bpy.data.meshes.new("body"); me.from_pydata(v.tolist(), [], g.faces); me.update()
         ca = np.stack([g.ref[:, 0] + OFF, g.ref[:, 2] + OFF, g.armw + 1.0], 1).astype(np.float32)
-        cb = np.stack([g.front, np.zeros(len(v)), np.zeros(len(v))], 1).astype(np.float32)
+        cb = np.stack([g.front, np.zeros(len(v)), g.hand], 1).astype(np.float32)
         me.attributes.new("ca", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", ca.ravel())
         me.attributes.new("cb", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", cb.ravel())
         for p in me.polygons:
@@ -84,10 +85,12 @@ for name in names:
         sub = ob.modifiers.new("sub", "SUBSURF"); sub.levels = sub.render_levels = 2
         mA, mB = emission("A", "ca"), emission("B", "cb")
         me.materials.append(mA)
-        eA, eB = emission("eA", col=(0, 0, 0)), emission("eB", col=(0, 1, 0))
+        eA = emission("eA", col=(0, 0, 0))
+        eB = {False: emission("eB", col=(0, 1, 0)), True: emission("eBs", col=(0, 1, 1))}
         eobs = []
         for item in eq:
-            o = add_solid(item); o.data.materials.append(eA); eobs.append(o)
+            dark = kit.tone(item) == "shade"
+            o = add_solid(kit.bare(item)); o.data.materials.append(eA); eobs.append((o, dark))
         sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"
         sc.render.resolution_x = sc.render.resolution_y = RES
         sc.render.film_transparent = True
@@ -104,14 +107,15 @@ for name in names:
         pa = os.path.join(out, f"{name}_{fi}_a.exr"); pb = os.path.join(out, f"{name}_{fi}_b.exr")
         sc.render.filepath = pa; bpy.ops.render.render(write_still=True)
         me.materials.clear(); me.materials.append(mB)
-        for o in eobs:
-            o.data.materials.clear(); o.data.materials.append(eB)
+        for o, dark in eobs:
+            o.data.materials.clear(); o.data.materials.append(eB[dark])
         sc.render.filepath = pb; bpy.ops.render.render(write_still=True)
         A = read(pa); Bm = read(pb)
         alpha = A[:, :, 3] > 0.5
         equip = alpha & (Bm[:, :, 1] > 0.5)
         body = alpha & ~equip
         np.savez_compressed(os.path.join(out, f"{name}_{fi}.npz"), cx=A[:, :, 0] - OFF, cz=A[:, :, 1] - OFF,
-                            armw=A[:, :, 2] - 1.0, front=Bm[:, :, 0] > 0.5, body=body, equip=equip)
+                            armw=A[:, :, 2] - 1.0, front=Bm[:, :, 0] > 0.5, body=body, equip=equip,
+                            shade=equip & (Bm[:, :, 2] > 0.5), hand=body & (Bm[:, :, 2] > 0.5))
         os.remove(pa); os.remove(pb)
         print("FRAME", name, fi, int(body.sum()), int(equip.sum()))

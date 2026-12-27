@@ -8718,5 +8718,30 @@
     "enHash": "e4a0ba6701114c66",
     "status": "manual",
     "zhHash": "abfc0b6efd1630ad"
+  },
+  "ui:muscleMap.figure": {
+    "enHash": "1f5be66894e5ef6a",
+    "status": "ok",
+    "zhHash": "c8900ba2f5a4ed5a"
+  },
+  "ui:muscleMap.figureHelp": {
+    "enHash": "efe2f2748199477e",
+    "status": "ok",
+    "zhHash": "02e420339e5ebdc1"
+  },
+  "ui:muscleMap.figureMale": {
+    "enHash": "03f8c1273e3da99b",
+    "status": "ok",
+    "zhHash": "2fda6b57c855f91e"
+  },
+  "ui:muscleMap.figureFemale": {
+    "enHash": "e8cca808ae5aaa03",
+    "status": "ok",
+    "zhHash": "6a7ffd13b8ffd8d6"
+  },
+  "ui:muscleMap.changeFigure": {
+    "enHash": "a4c27caaa2198112",
+    "status": "ok",
+    "zhHash": "436f55e22400f11a"
   }
 }

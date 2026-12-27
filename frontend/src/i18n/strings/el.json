@@ -1015,5 +1015,10 @@
   "health.lastSynced": "ΣΥΓΧΡΟΝΙΣΜΟΣ",
   "restBar.skip": "Παράλ.",
   "measurements.sourceManual": "ΧΕΙΡ.",
-  "import.check4": "Βαθμοί προσπάθειας (RPE), όταν το αρχείο τους έχει"
+  "import.check4": "Βαθμοί προσπάθειας (RPE), όταν το αρχείο τους έχει",
+  "muscleMap.figure": "Φιγούρα",
+  "muscleMap.figureHelp": "Διάλεξε το σώμα στο οποίο σχεδιάζεται ο χάρτης. Οι αριθμοί σου μένουν ίδιοι.",
+  "muscleMap.figureMale": "Άνδρας",
+  "muscleMap.figureFemale": "Γυναίκα",
+  "muscleMap.changeFigure": "Αλλαγή φιγούρας"
 }

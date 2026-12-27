@@ -8898,5 +8898,35 @@
     "enHash": "e4a0ba6701114c66",
     "status": "manual",
     "elHash": "81dc3c6a51766441"
+  },
+  "ui:muscleMap.figure": {
+    "enHash": "1f5be66894e5ef6a",
+    "status": "ok",
+    "elHash": "f629f0b6a2cfd1dc"
+  },
+  "ui:muscleMap.figureHelp": {
+    "enHash": "efe2f2748199477e",
+    "status": "ok",
+    "elHash": "9d333dc8cc5ddf03"
+  },
+  "ui:muscleMap.figureMale": {
+    "enHash": "03f8c1273e3da99b",
+    "status": "ok",
+    "elHash": "84bafc3285607543"
+  },
+  "ui:muscleMap.figureFemale": {
+    "enHash": "e8cca808ae5aaa03",
+    "status": "ok",
+    "elHash": "bd501ffbe2ae56c6"
+  },
+  "ui:muscleMap.changeFigure": {
+    "enHash": "a4c27caaa2198112",
+    "status": "ok",
+    "elHash": "3e37750ffebe0c3a"
+  },
+  "eq:kettlebell": {
+    "enHash": "8dae88d48586e24c",
+    "status": "flagged",
+    "reason": "\"βάρος kettlebell\" is redundant; keep the English term"
   }
 }

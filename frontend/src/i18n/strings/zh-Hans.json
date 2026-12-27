@@ -962,5 +962,10 @@
   "settings.languageFollowing": "跟随{device} · {language}",
   "settings.languageFooterIos": "Apple Health 的提示和系统菜单跟随 iPhone 语言。",
   "settings.languageFooterAndroid": "Health Connect 的提示和系统菜单跟随手机语言。",
-  "import.check4": "用力程度评分（RPE），如果文件中有的话"
+  "import.check4": "用力程度评分（RPE），如果文件中有的话",
+  "muscleMap.figure": "体型",
+  "muscleMap.figureHelp": "选择肌群图使用的体型。你的数据不会改变。",
+  "muscleMap.figureMale": "男性",
+  "muscleMap.figureFemale": "女性",
+  "muscleMap.changeFigure": "更换体型"
 }

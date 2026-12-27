@@ -97,6 +97,63 @@ def test_cable_attachments_build():
         assert len(s) >= 2 and np.isfinite(_points(s)).all()
 
 
+def _decode(d):
+    """Absolute points of every ring in a path written by trace.path_of."""
+    import re
+    rings = []
+    for m in re.finditer(r"M(\d+) (\d+)l([-\d ]+)z", d):
+        x, y = int(m.group(1)), int(m.group(2))
+        nums = [int(n) for n in re.findall(r"-?\d+", m.group(3))]
+        assert len(nums) % 2 == 0
+        pts = [(x, y)]
+        for i in range(0, len(nums), 2):
+            x += nums[i]; y += nums[i + 1]; pts.append((x, y))
+        rings.append(pts)
+    return rings
+
+
+def test_trace_paths_are_integer_polylines():
+    import re, shapely, trace
+    d = trace.path_of(shapely.geometry.box(1.2, 3.4, 50.6, 80.1))
+    assert re.fullmatch(r"(M\d+ \d+l(-?\d+ ?)+z)+", d), d
+    (ring,) = _decode(d)
+    assert set(ring) == {(1, 3), (51, 3), (51, 80), (1, 80)}
+
+
+def test_trace_path_keeps_holes_and_drops_specks():
+    import shapely, trace
+    from shapely.geometry import Polygon
+    donut = Polygon([(0, 0), (100, 0), (100, 100), (0, 100)], [[(40, 40), (60, 40), (60, 60), (40, 60)]])
+    assert len(_decode(trace.path_of(donut))) == 2
+    assert trace.path_of(shapely.geometry.box(0, 0, 0.4, 0.4)) == ""
+
+
+def test_tight_box_is_square_and_inside_viewbox():
+    import trace
+    for b in ((100, 300, 400, 900), (0, 0, 990, 200), (700, 650, 1000, 1000), (0, 0, 1000, 1000)):
+        x, y, w, h = trace.tight_box([b])
+        assert w == h and all(isinstance(v, int) for v in (x, y, w, h))
+        assert x >= 0 and y >= 0 and x + w <= 1000 and y + h <= 1000
+    x, y, w, h = trace.tight_box([(400, 400, 600, 600)])
+    assert (x, y, w, h) == (388, 388, 224, 224)          # 6% margin on each side
+
+
+def test_fit_camera_contains_everything():
+    import view
+    pts = np.array([[0, 0, -8.0], [0, 0, 9.0], [9.0, -3.0, 4.0], [-9.0, 2.0, 4.0]])
+    for yaw, el in ((0, 0), (38, 8), (148, 4), (90, 20)):
+        centre, scale = view.fit(yaw, el, pts)
+        u, v = view.project(yaw, el, centre, pts)
+        assert np.abs(u).max() <= scale / 2 * 0.95 and np.abs(v).max() <= scale / 2 * 0.95
+        assert scale >= view.SCALE
+
+
+def test_fit_camera_keeps_default_scale_for_a_small_scene():
+    import view
+    centre, scale = view.fit(30, 5, np.array([[0, 0, -2.0], [0, 0, 2.0]]))
+    assert scale == view.SCALE
+
+
 if __name__ == "__main__":
     only = sys.argv[1:]
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and (not only or k in only)]

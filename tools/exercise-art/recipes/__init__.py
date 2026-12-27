@@ -1,0 +1,23 @@
+"""Every movement the tool can draw. Each family file registers its recipes here."""
+from dataclasses import dataclass
+from typing import Callable
+
+ALL = {}
+
+
+@dataclass
+class Recipe:
+    slug: str
+    fn: Callable                      # fn(rig, t) -> (verts, solids)
+    camera: tuple                     # (yaw_deg, elevation_deg, ortho_scale or None, centre_xyz or None); None = fit
+    ts: tuple = (0.0, 0.5, 1.0)
+    note: str = ""
+
+
+def add(slug, fn, yaw, el, scale=None, centre=None, ts=(0.0, 0.5, 1.0), note=""):
+    if slug in ALL:
+        raise ValueError(f"duplicate recipe {slug}")
+    ALL[slug] = Recipe(slug, fn, (yaw, el, scale, centre), ts, note)
+
+
+from . import squat, hinge, press, pull, curl  # noqa: E402,F401

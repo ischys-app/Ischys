@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 import rig as RG
 import recipes
+import view
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 fig, out = argv[0], argv[1]
@@ -63,10 +64,12 @@ def add_solid(item):
 for name in names:
     rc = recipes.ALL[name]
     yaw, el, scale, centre = rc.camera
-    for fi, t in enumerate(rc.ts):
+    posed = [rc.fn(g, t) for t in rc.ts]
+    centre, scale = view.fit(yaw, el, np.concatenate([np.concatenate([v, view.solid_points(eq)]) for v, eq in posed]),
+                             scale, centre)
+    for fi, (v, eq) in enumerate(posed):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = bpy.context.scene
-        v, eq = rc.fn(g, t)
         me = bpy.data.meshes.new("body"); me.from_pydata(v.tolist(), [], g.faces); me.update()
         ca = np.stack([g.ref[:, 0] + OFF, g.ref[:, 2] + OFF, g.armw + 1.0], 1).astype(np.float32)
         cb = np.stack([g.front, np.zeros(len(v)), np.zeros(len(v))], 1).astype(np.float32)
@@ -91,8 +94,7 @@ for name in names:
         sc.render.image_settings.file_format = "OPEN_EXR"; sc.render.image_settings.color_depth = "32"
         cam = bpy.data.cameras.new("cam"); cam.type = "ORTHO"; cam.ortho_scale = scale
         co = bpy.data.objects.new("cam", cam); sc.collection.objects.link(co); sc.camera = co
-        ya, e = math.radians(yaw), math.radians(el)
-        d = Vector((math.sin(ya) * math.cos(e), -math.cos(ya) * math.cos(e), math.sin(e)))
+        d = Vector(view.basis(yaw, el)[0])
         co.location = Vector(centre) + 80 * d
         cam.clip_end = 400
         co.rotation_mode = "QUATERNION"; co.rotation_quaternion = (-d).to_track_quat("-Z", "Y")

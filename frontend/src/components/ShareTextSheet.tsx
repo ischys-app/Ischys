@@ -116,18 +116,21 @@ export function ShareTextSheet({ visible, onClose }: { visible: boolean; onClose
   const bottomPad = Math.max(insets.bottom, 16) + 18;
 
   return (
-    <DraggableSheet visible={visible} onClose={onClose} sheetStyle={[styles.sheet, { paddingBottom: bottomPad }]}>
-      <View style={styles.grabberWrap}>
-        <View style={styles.grabber} />
-      </View>
+    <DraggableSheet visible={visible} onClose={onClose} sheetStyle={[styles.sheet, { paddingBottom: bottomPad }]} handleOnly>
+      {/* The grab handle: the rest is left to the preview's own scrolling. */}
+      <View>
+        <View style={styles.grabberWrap}>
+          <View style={styles.grabber} />
+        </View>
 
-      <View style={styles.header}>
-        <Text style={styles.title}>{t('shareText.title')}</Text>
-        <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('share.closeLabel')} style={styles.closeBtn}>
-          <CloseIcon size={15} color={color.text2} strokeWidth={2.4} />
-        </Pressable>
+        <View style={styles.header}>
+          <Text style={styles.title}>{t('shareText.title')}</Text>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('share.closeLabel')} style={styles.closeBtn}>
+            <CloseIcon size={15} color={color.text2} strokeWidth={2.4} />
+          </Pressable>
+        </View>
+        <Text style={styles.sub}>{t('shareText.sub')}</Text>
       </View>
-      <Text style={styles.sub}>{t('shareText.sub')}</Text>
 
       <View style={styles.ranges} accessibilityRole="radiogroup">
         {RANGES.map((r) => {

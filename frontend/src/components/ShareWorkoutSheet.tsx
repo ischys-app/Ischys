@@ -263,31 +263,35 @@ export function ShareWorkoutSheet({ visible, summary, onClose }: Props) {
       visible={visible}
       onClose={onClose}
       sheetStyle={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}
+      handleOnly
     >
-      <View style={styles.grabberWrap}>
-        <View style={styles.grabber} />
-      </View>
+      {/* The grab handle: the rest is left to the preview's own scrolling. */}
+      <View>
+        <View style={styles.grabberWrap}>
+          <View style={styles.grabber} />
+        </View>
 
-      <View style={styles.header}>
-        <Text style={styles.title}>{t('share.dialogTitle')}</Text>
-        <Pressable
-          onPress={onClose}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={t('share.closeLabel')}
-          style={styles.closeBtn}
-        >
-          <Svg width={14} height={14} viewBox="0 0 24 24">
-            <Path
-              d="M18 6L6 18M6 6l12 12"
-              stroke={color.text2}
-              strokeWidth={2.2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-            />
-          </Svg>
-        </Pressable>
+        <View style={styles.header}>
+          <Text style={styles.title}>{t('share.dialogTitle')}</Text>
+          <Pressable
+            onPress={onClose}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={t('share.closeLabel')}
+            style={styles.closeBtn}
+          >
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Path
+                d="M18 6L6 18M6 6l12 12"
+                stroke={color.text2}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </Svg>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.body}>
@@ -705,6 +709,10 @@ const styles = themed(() =>
       color: color.text1,
     },
     textPreview: {
+      // Undoes previewShot's 'hidden', which would squash the text to the box's
+      // height: a ScrollView only lets its content grow taller than itself
+      // while its own overflow is 'scroll'.
+      overflow: 'scroll',
       backgroundColor: color.surface2,
       borderRadius: 20,
     },

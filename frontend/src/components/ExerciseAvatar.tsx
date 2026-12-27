@@ -5,10 +5,12 @@
  * therefore ordinary, not exceptional: on error we fall back to initials rather
  * than a broken tile.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
-import { exerciseArt } from '../lib/exerciseArt';
+import { litRegions } from '../domain/exerciseArtLit';
+import { useBodyFigure } from '../lib/bodyFigure';
+import { exerciseArt, exerciseArtMuscles } from '../lib/exerciseArt';
 import { upperDisplay } from '../i18n/upper';
 import { color, font, themed } from '../theme/tokens';
 import { ExerciseArt } from './ExerciseArt';
@@ -17,8 +19,14 @@ import { useThemed } from '../theme/ThemeProvider';
 type Props = {
   imageUrl?: string | null;
   initials: string;
-  /** Catalog id — when we have line art for it, it stands in for the initials. */
+  /** Catalog id: when there is a picture for it, it stands in for the initials. */
   exerciseId?: string | null;
+  /**
+   * The exercise's muscles as it stands now, when the caller holds them, so an
+   * edited exercise lights what it says it works. Left out: the catalog's.
+   */
+  primaryMuscle?: string | null;
+  secondaryMuscles?: readonly string[];
   size?: number;
   radius?: number;
   style?: ViewStyle;
@@ -28,6 +36,8 @@ export function ExerciseAvatar({
   imageUrl,
   initials,
   exerciseId,
+  primaryMuscle,
+  secondaryMuscles,
   size = 44,
   radius = 11,
   style,
@@ -35,9 +45,20 @@ export function ExerciseAvatar({
   useThemed();
   const [failed, setFailed] = useState(false);
   const showImage = Boolean(imageUrl) && !failed;
-  // Held on the first frame: these appear in scrolling lists, where a loop in
-  // every row would be noise.
-  const art = showImage ? null : exerciseArt(exerciseId);
+  const figure = useBodyFigure();
+  // A still: these appear in scrolling lists, where a loop in every row would
+  // be noise.
+  const art = useMemo(
+    () => (showImage ? null : exerciseArt(exerciseId, figure)),
+    [showImage, exerciseId, figure],
+  );
+  const lit = useMemo(() => {
+    if (primaryMuscle !== undefined || secondaryMuscles !== undefined) {
+      return litRegions(primaryMuscle, secondaryMuscles);
+    }
+    const own = exerciseArtMuscles(exerciseId);
+    return litRegions(own.primary, own.secondary);
+  }, [exerciseId, primaryMuscle, secondaryMuscles]);
 
   if (art) {
     return (
@@ -49,13 +70,7 @@ export function ExerciseAvatar({
           style,
         ]}
       >
-        <ExerciseArt
-          frames={art.frames}
-          viewBox={art.viewBox}
-          size={Math.round(size * 0.94)}
-          tint={color.text1}
-          animate={false}
-        />
+        <ExerciseArt art={art} size={Math.round(size * 0.94)} lit={lit} tight animate={false} />
       </View>
     );
   }

@@ -362,6 +362,7 @@ function AboutTab({ exercise, onAddMuscles }: { exercise: ExerciseOut | null; on
   const secondary = exercise.secondary_muscles?.[0]?.name ?? '—';
   const steps = exercise.how_to_steps ?? [];
   const noMuscles = !!exercise.is_custom && !exercise.primary_muscle;
+  const secondaryMuscleNames = (exercise.secondary_muscles ?? []).map((m) => m.englishName);
   return (
     <View>
       {noMuscles && (
@@ -387,6 +388,8 @@ function AboutTab({ exercise, onAddMuscles }: { exercise: ExerciseOut | null; on
           initialUrl={exercise.demo_url ?? null}
           fallbackImageUrl={mediaUrl(exercise.image_url)}
           imageAuthor={exercise.image_author}
+          primaryMuscle={exercise.primary_muscle?.englishName ?? null}
+          secondaryMuscles={secondaryMuscleNames}
         />
       </View>
 

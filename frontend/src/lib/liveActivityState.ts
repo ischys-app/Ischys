@@ -36,7 +36,7 @@ export type NextSet = {
 export type LiveActivitySnapshot = {
   exerciseName: string;
   /**
-   * Names the exercise's line art in the widget's own asset catalog, or absent
+   * Names the exercise's picture in the widget's own asset catalog, or absent
    * where we have none — the card then draws the initials monogram. The widget
    * is a separate process and cannot read the bundled path data, so it carries
    * the same art as images and only this key crosses over.

@@ -982,7 +982,9 @@ def pulldown(kind="wide"):
         top = np.array([0, h[1] - 0.4, m.F + 20.5])
         eq = [("box", (0, h[1] - 0.6 * k, m.F + BENCH / 2), (3.4, 4.4, BENCH)),
               ("cyl", (-2.0, h[1] - 3.0 * k, m.F + BENCH + 1.9 * k), (2.0, h[1] - 3.0 * k, m.F + BENCH + 1.9 * k), 0.5)]
-        eq += column(m, 0, h[1] + 4.2, 21.0) + [("box", (0, h[1] + 1.9, m.F + 21.0), (0.8, 5.4, 0.7))]
+        # the tower stands in front of the seat, as on a real machine, so from the camera behind
+        # the figure it is the figure that covers the tower and not the other way round
+        eq += column(m, 0, h[1] - 6.6, 21.0) + [("box", (0, h[1] - 3.2, m.F + 21.0), (0.8, 7.2, 0.7))]
         for s, sx in SIDES:
             S = p.J("upperarm01" + s)
             if kind == "one" and s == ".R":

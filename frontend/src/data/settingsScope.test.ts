@@ -16,6 +16,10 @@ test('keep_exercise_notes belongs to the profile', () => {
   assert.deepEqual(splitUpdate({ keep_exercise_notes: true }), { device: {}, profile: { keep_exercise_notes: true } });
 });
 
+test('body_figure belongs to the profile', () => {
+  assert.deepEqual(splitUpdate({ body_figure: 'female' }), { device: {}, profile: { body_figure: 'female' } });
+});
+
 test('splitUpdate of an empty update is two empty halves', () => {
   assert.deepEqual(splitUpdate({}), { device: {}, profile: {} });
 });
@@ -27,6 +31,7 @@ test('the two lists cover every settings key exactly once', () => {
     appearance: 'system',
     auto_start_rest_timer: true,
     keep_exercise_notes: false,
+    body_figure: 'male',
     rest_timer_alerts: true,
     haptic_feedback: true,
   };

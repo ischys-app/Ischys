@@ -86,6 +86,7 @@ const DEFAULT_SETTINGS: SettingsOut = {
   appearance: 'system',
   auto_start_rest_timer: true,
   keep_exercise_notes: false,
+  body_figure: 'male',
   rest_timer_alerts: true,
   haptic_feedback: true,
 };

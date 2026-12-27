@@ -214,6 +214,8 @@ export const settings = sqliteTable('settings', {
   // Off: a note shows once more as a placeholder, never saved (#137). On: it
   // is copied into the next session as a real value, so it carries until changed.
   keepExerciseNotes: integer('keep_exercise_notes').notNull().default(0),
+  // Which body the muscle map is drawn on (#192): 'male' or 'female'.
+  bodyFigure: text('body_figure').notNull().default('male'),
   // The version of the one-time PR flag pass (#91) that last completed on this
   // database. Kept with the data it describes, so a restored file is re-walked.
   prBackfillVersion: integer('pr_backfill_version').notNull().default(0),

@@ -305,6 +305,8 @@ export type SettingsOut = {
   auto_start_rest_timer: boolean;
   /** Copy each exercise's last note into the next session as a saved value (#137). */
   keep_exercise_notes: boolean;
+  /** Which body the muscle map is drawn on (#192). */
+  body_figure: 'male' | 'female';
   rest_timer_alerts: boolean;
   haptic_feedback: boolean;
 };

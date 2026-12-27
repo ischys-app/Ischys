@@ -50,7 +50,8 @@ export default function MuscleMapScreen() {
   const [entries, setEntries] = useState<MuscleWorkEntry[]>([]);
   const [historyDays, setHistoryDays] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
-  const [figure, setFigure] = useState<Figure>('male');
+  // Unknown until the setting is read, so the wrong body never flashes first.
+  const [figure, setFigure] = useState<Figure | null>(null);
   const [pickingFigure, setPickingFigure] = useState(false);
 
   useEffect(() => {
@@ -59,7 +60,9 @@ export default function MuscleMapScreen() {
       .then((s) => {
         if (alive) setFigure(s.body_figure);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setFigure('male');
+      });
     return () => {
       alive = false;
     };
@@ -141,14 +144,20 @@ export default function MuscleMapScreen() {
         </Text>
 
         <View style={styles.figures}>
-          <View style={styles.figure}>
-            <BodyMap side="front" figure={figure} work={work} historyDays={historyDays} selected={selected} onPressRegion={setSelected} width={150} />
-            <Text style={styles.figureLabel}>{t('muscleMap.front')}</Text>
-          </View>
-          <View style={styles.figure}>
-            <BodyMap side="back" figure={figure} work={work} historyDays={historyDays} selected={selected} onPressRegion={setSelected} width={150} />
-            <Text style={styles.figureLabel}>{t('muscleMap.back')}</Text>
-          </View>
+          {figure == null ? (
+            <View style={styles.figuresPending} />
+          ) : (
+            <>
+              <View style={styles.figure}>
+                <BodyMap side="front" figure={figure} work={work} historyDays={historyDays} selected={selected} onPressRegion={setSelected} width={150} />
+                <Text style={styles.figureLabel}>{t('muscleMap.front')}</Text>
+              </View>
+              <View style={styles.figure}>
+                <BodyMap side="back" figure={figure} work={work} historyDays={historyDays} selected={selected} onPressRegion={setSelected} width={150} />
+                <Text style={styles.figureLabel}>{t('muscleMap.back')}</Text>
+              </View>
+            </>
+          )}
         </View>
 
         <View style={styles.legend}>
@@ -263,6 +272,8 @@ const styles = themed(() =>
 
     figures: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 16 },
     figure: { alignItems: 'center', gap: 8 },
+    // Two 150 pt figures (318 tall) plus their labels, so nothing below jumps.
+    figuresPending: { height: 339 },
     figureLabel: { fontFamily: font.monoMedium, fontSize: 10, letterSpacing: 1.2, color: color.text3 },
 
     legend: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 20 },

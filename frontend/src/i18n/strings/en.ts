@@ -3655,8 +3655,8 @@ export const strings: Record<string, StringDef> = {
     note: 'Settings row label that opens the about alert. Keep Ischys.',
   },
   'settings.aboutBody': {
-    en: 'Private, on-device workout tracker.\n\nversion {version}\n\nExercise artwork by Workout Guide and Everkinetic, licensed\nCC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0).\n\nΙσχύς — strength.',
-    note: 'Message of the About alert; keep the line breaks, the licence name and URL, and the Greek word.',
+    en: 'Private, on-device workout tracker.\n\nversion {version}\n\nΙσχύς — strength.',
+    note: 'Message of the About alert; keep the line breaks and the Greek word.',
   },
   'import.title': {
     en: 'Import history',

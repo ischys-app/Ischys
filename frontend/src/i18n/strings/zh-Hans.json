@@ -865,7 +865,7 @@
   "settings.privacyPolicy": "隐私政策",
   "settings.sourceCode": "源代码",
   "settings.aboutRow": "关于 Ischys",
-  "settings.aboutBody": "私密的设备端训练追踪器。\n\n版本 {version}\n\n动作插图由 Workout Guide 和 Everkinetic 提供，采用\nCC BY-SA 4.0 许可（creativecommons.org/licenses/by-sa/4.0）。\n\nΙσχύς — 力量。",
+  "settings.aboutBody": "私密的设备端训练追踪器。\n\n版本 {version}\n\nΙσχύς — 力量。",
   "import.title": "导入历史",
   "import.close": "关闭",
   "import.chooseTitle": "选择要导入的导出文件",

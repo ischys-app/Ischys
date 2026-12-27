@@ -587,6 +587,10 @@ function ExerciseRow({
   const category = exercise.category?.name;
   const equipment = equipmentLabel(exercise.equipment, getLang());
   const meta = category ? `${equipment} · ${category}` : equipment;
+  const secondaryMuscleNames = useMemo(
+    () => (exercise.secondary_muscles ?? []).map((m) => m.englishName),
+    [exercise.secondary_muscles],
+  );
 
   const openDetail = () =>
     router.push(
@@ -641,6 +645,8 @@ function ExerciseRow({
         imageUrl={mediaUrl(exercise.image_url)}
         initials={exercise.initials}
         exerciseId={exercise.id}
+        primaryMuscle={exercise.primary_muscle?.englishName ?? null}
+        secondaryMuscles={secondaryMuscleNames}
         style={
           selected
             ? {

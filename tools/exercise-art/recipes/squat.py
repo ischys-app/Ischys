@@ -1,0 +1,21 @@
+import families as F
+from . import add
+
+add("squat", F.squat("back"), 38, 8, ts=(0.0, 0.55, 1.0))
+add("squat-to-bench", F.squat("back", under="bench", depth=3.0), 52, 8, ts=(0.0, 0.55, 1.0))
+add("band-squat", F.squat("band"), 38, 8, ts=(0.0, 0.55, 1.0))
+add("belt-squat", F.squat("belt", stance=1.4, lean=22, depth=3.3), 30, 8, ts=(0.0, 0.55, 1.0))
+add("front-squat", F.squat("front", lean=22), 42, 8, ts=(0.0, 0.55, 1.0))
+add("front-squat-to-bench", F.squat("front", lean=22, under="bench", depth=3.0), 52, 8, ts=(0.0, 0.55, 1.0))
+add("goblet-squat", F.squat("goblet", lean=24, depth=3.9, stance=1.0), 36, 8, ts=(0.0, 0.55, 1.0))
+add("bodyweight-squat", F.squat("none"), 40, 8, ts=(0.0, 0.55, 1.0))
+add("jump-squat", F.squat("back", jump=True, depth=2.8), 38, 8)
+add("smith-machine-squat", F.squat("smith", lean=20), 40, 8, ts=(0.0, 0.55, 1.0))
+add("hack-squat", F.hack_squat(), 62, 6)
+add("sissy-squat", F.sissy_squat(), 62, 6)
+add("split-squat", F.lunge("split"), 68, 6)
+add("reverse-lunge", F.lunge("reverse"), 66, 6)
+add("walking-lunge", F.lunge("walking", load=None), 66, 6)
+add("step-up", F.lunge("step-up"), 62, 8)
+add("leg-press", F.leg_press("sled"), 68, 8)
+add("smith-leg-press", F.leg_press("smith"), 58, 12)

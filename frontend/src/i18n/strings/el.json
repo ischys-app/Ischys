@@ -880,7 +880,7 @@
   "settings.privacyPolicy": "Πολιτική απορρήτου",
   "settings.sourceCode": "Πηγαίος κώδικας",
   "settings.aboutRow": "Σχετικά με το Ischys",
-  "settings.aboutBody": "Ιδιωτική εφαρμογή καταγραφής προπονήσεων στη συσκευή.\n\nέκδοση {version}\n\nΕικονογράφηση ασκήσεων από Workout Guide και Everkinetic, με άδεια\nCC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0).\n\nΙσχύς — strength.",
+  "settings.aboutBody": "Ιδιωτική εφαρμογή καταγραφής προπονήσεων στη συσκευή.\n\nέκδοση {version}\n\nΙσχύς — strength.",
   "import.title": "Εισαγωγή ιστορικού",
   "import.close": "Κλείσιμο",
   "import.chooseTitle": "Διάλεξε μια εξαγωγή για εισαγωγή",

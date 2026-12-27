@@ -23,6 +23,7 @@ import { OWNER_ID, parseActiveWorkout, resolveLaunchProfile, type ProfileRow } f
 import { DEFAULT_NAME, setActiveProfile } from '../lib/activeProfile';
 import { migrateKeychain } from '../lib/migrateKeychain';
 import { setEffortMode } from '../lib/effortMode';
+import { setBodyFigureLocal } from '../lib/bodyFigure';
 import { setHapticsEnabled } from '../lib/haptics';
 import { setWeightUnit } from '../lib/weightUnit';
 import { getSettings } from '../data/settingsRepo';
@@ -149,6 +150,7 @@ export function applySettings(s: SettingsOut | null): void {
   setHapticsEnabled(s.haptic_feedback);
   setWeightUnit(s.unit);
   setEffortMode(s.effort_mode);
+  setBodyFigureLocal(s.body_figure);
 }
 
 const asError = (e: unknown): Error => (e instanceof Error ? e : new Error(String(e)));

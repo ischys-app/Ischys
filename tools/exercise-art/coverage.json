@@ -1,0 +1,872 @@
+[
+ {
+  "id": "5345034905db5c7d851dcab6a48f25be",
+  "name": "Arnold Dumbbell Press",
+  "was": "arnold-press"
+ },
+ {
+  "id": "3a3e3b47f20452a09457ca5eac5c6b4f",
+  "name": "Band Assisted Pull-Up",
+  "was": "assisted-pull-up"
+ },
+ {
+  "id": "2dc9e38ca74b5604a330d82dd4cdbf2d",
+  "name": "Hyperextensions (Back Extensions)",
+  "was": "back-extension"
+ },
+ {
+  "id": "fd2b5b30c4f756db9a74a8d5e1e44059",
+  "name": "Hyperextensions With No Hyperextension Bench",
+  "was": "back-extension"
+ },
+ {
+  "id": "b0b07c982162508fb95cae6863345365",
+  "name": "Weighted Ball Hyperextension",
+  "was": "back-extension"
+ },
+ {
+  "id": "bf9d6665eb1a52da81483690a0e0e86a",
+  "name": "Band Pull Apart",
+  "was": "band-pull-apart"
+ },
+ {
+  "id": "64d5fe599a835783bfe411fbdf0078c2",
+  "name": "Barbell Glute Bridge",
+  "was": "barbell-glute-bridge"
+ },
+ {
+  "id": "91f3c80f6ea45f57ad84fd3f5ab82e2e",
+  "name": "Bent Over Barbell Row",
+  "was": "barbell-row"
+ },
+ {
+  "id": "2cfa7ba2a09a5057a708caad9c212bed",
+  "name": "Bent Over One-Arm Long Bar Row",
+  "was": "barbell-row"
+ },
+ {
+  "id": "0cd34a37fda55129a1b4d984cbc13364",
+  "name": "Bent Over Two-Arm Long Bar Row",
+  "was": "barbell-row"
+ },
+ {
+  "id": "f25ea9387bf35e2fa07e8937fba74934",
+  "name": "Bench Dips",
+  "was": "bench-dip"
+ },
+ {
+  "id": "52af9e0fe05d51e1933b251c4fb71cf1",
+  "name": "Weighted Bench Dip",
+  "was": "bench-dip"
+ },
+ {
+  "id": "05674cde112950e2910ed8ec62e936d0",
+  "name": "Barbell Bench Press - Medium Grip",
+  "was": "bench-press"
+ },
+ {
+  "id": "ed5570d5fed95e539348ccc48a5558f0",
+  "name": "Bench Press - With Bands",
+  "was": "bench-press"
+ },
+ {
+  "id": "fc69fd1315675a43b6e39c37aad2ba35",
+  "name": "Wide-Grip Barbell Bench Press",
+  "was": "bench-press"
+ },
+ {
+  "id": "5b24de7ff9575b039b314fec096a678b",
+  "name": "Seated Bent-Over Rear Delt Raise",
+  "was": "bent-over-rear-delt-raise"
+ },
+ {
+  "id": "885236caa66d587c8ed60437d1c5ab1d",
+  "name": "Dumbbell Alternate Bicep Curl",
+  "was": "bicep-curl"
+ },
+ {
+  "id": "261515f6b15b57e1b3b4a847f723a4cd",
+  "name": "Dumbbell Bicep Curl",
+  "was": "bicep-curl"
+ },
+ {
+  "id": "a2f199f90cc1526fbf54f954324bafdb",
+  "name": "Lying Supine Dumbbell Curl",
+  "was": "bicep-curl"
+ },
+ {
+  "id": "dd832a0da7d35ffea96b44a9620fafd4",
+  "name": "Seated Dumbbell Curl",
+  "was": "bicep-curl"
+ },
+ {
+  "id": "d4c7e15d9cbf51a581bf4eeac67acbb9",
+  "name": "Bodyweight Squat",
+  "was": "bodyweight-squat"
+ },
+ {
+  "id": "fde909c04e6f57bcb7327470e5eac547",
+  "name": "Cable Crunch",
+  "was": "cable-crunch"
+ },
+ {
+  "id": "c969ca3b7ec65d9ebadfb056e75a98c8",
+  "name": "Cable Seated Crunch",
+  "was": "cable-crunch"
+ },
+ {
+  "id": "cc2762520f86598e91a71f45795cac79",
+  "name": "Standing Biceps Cable Curl",
+  "was": "cable-curl"
+ },
+ {
+  "id": "3200d40dedba5499a2f2c7530ad7a019",
+  "name": "Standing One-Arm Cable Curl",
+  "was": "cable-curl"
+ },
+ {
+  "id": "eb4bfe197f83553fb463a31bc17364f9",
+  "name": "Cable Crossover",
+  "was": "cable-fly"
+ },
+ {
+  "id": "23ce1f98159c5c02b141d9e9ca36508d",
+  "name": "Flat Bench Cable Flyes",
+  "was": "cable-fly"
+ },
+ {
+  "id": "ef85bd443cdf562e9e90f9546a4f6bae",
+  "name": "Low Cable Crossover",
+  "was": "cable-fly"
+ },
+ {
+  "id": "b35bffdf8a88501dabd3bfd8a9116378",
+  "name": "Single-Arm Cable Crossover",
+  "was": "cable-fly"
+ },
+ {
+  "id": "28a422231a225caa9da5c2d789fae5f2",
+  "name": "Front Cable Raise",
+  "was": "cable-front-raise"
+ },
+ {
+  "id": "3ef0d91867b45351912f9251c5a00c94",
+  "name": "Cable Seated Lateral Raise",
+  "was": "cable-lateral-raise"
+ },
+ {
+  "id": "f0332f901aa558a788d234916833a2f2",
+  "name": "Cable Rear Delt Fly",
+  "was": "cable-rear-delt-fly"
+ },
+ {
+  "id": "df3bbced139b5273a41c908285d17022",
+  "name": "Calf Raise On A Dumbbell",
+  "was": "calf-raise"
+ },
+ {
+  "id": "e12eb77404e9536a81a3838e08ec391a",
+  "name": "Calf Raises - With Bands",
+  "was": "calf-raise"
+ },
+ {
+  "id": "f2b934b70986526a93f6d35d89e9a0f3",
+  "name": "Dips - Chest Version",
+  "was": "chest-dip"
+ },
+ {
+  "id": "968185f97ff154c6a31f0b4a73c16e67",
+  "name": "Chin-Up",
+  "was": "chin-up"
+ },
+ {
+  "id": "063e94b342665cef88e8e1d7a1bbc1a1",
+  "name": "One Arm Chin-Up",
+  "was": "chin-up"
+ },
+ {
+  "id": "de535d4f83fd5874b5c44c14d4b59451",
+  "name": "Close-Grip Barbell Bench Press",
+  "was": "close-grip-bench-press"
+ },
+ {
+  "id": "451bd49692645d38be29d31ce65db823",
+  "name": "Concentration Curls",
+  "was": "concentration-curl"
+ },
+ {
+  "id": "a80cf95c193a5575acff8063a42376de",
+  "name": "Standing Concentration Curl",
+  "was": "concentration-curl"
+ },
+ {
+  "id": "5f2d7052774c549abac8a1c09afe3c13",
+  "name": "Crunches",
+  "was": "crunch"
+ },
+ {
+  "id": "df77c8426e005a8fa9115f16af8cec3f",
+  "name": "Dead Bug",
+  "was": "dead-bug"
+ },
+ {
+  "id": "a08eba3cb87d5c829013fe2466eeba72",
+  "name": "Barbell Deadlift",
+  "was": "deadlift"
+ },
+ {
+  "id": "68241635fcd1511f8f3ce17eefda5fe8",
+  "name": "Deadlift with Bands",
+  "was": "deadlift"
+ },
+ {
+  "id": "14f118d2a07f5f7c81e4ff8c2df132a8",
+  "name": "Decline Barbell Bench Press",
+  "was": "decline-bench-press"
+ },
+ {
+  "id": "09e51be369af52428d8e79e1da8fc933",
+  "name": "Wide-Grip Decline Barbell Bench Press",
+  "was": "decline-bench-press"
+ },
+ {
+  "id": "56e8ff58151b5e3f9853ff822951f144",
+  "name": "Decline Dumbbell Bench Press",
+  "was": "decline-dumbbell-press"
+ },
+ {
+  "id": "8aef09419ef25feb809f788f5f59659f",
+  "name": "Decline Push-Up",
+  "was": "decline-push-up"
+ },
+ {
+  "id": "30bab131630a56b0acc9630cfb0d3de4",
+  "name": "Dips - Triceps Version",
+  "was": "dip"
+ },
+ {
+  "id": "4ec1788bc6fc58ba9791525398c1fb67",
+  "name": "Parallel Bar Dip",
+  "was": "dip"
+ },
+ {
+  "id": "bd3c5cc8798f5728bec60a769f3d8cba",
+  "name": "Ring Dips",
+  "was": "dip"
+ },
+ {
+  "id": "d5d167cc4ba95c0eac75a406d0f1b25a",
+  "name": "Donkey Calf Raises",
+  "was": "donkey-calf-raise"
+ },
+ {
+  "id": "22845d4a44515e5e86efde98341cf6ed",
+  "name": "Drag Curl",
+  "was": "drag-curl"
+ },
+ {
+  "id": "dc60478e752f5090b6dc95cf5124705f",
+  "name": "Dumbbell Bench Press",
+  "was": "dumbbell-bench-press"
+ },
+ {
+  "id": "9e40a008ea73500ea5c445bccab4e927",
+  "name": "Dumbbell Bench Press with Neutral Grip",
+  "was": "dumbbell-bench-press"
+ },
+ {
+  "id": "5c9a632d80e8514082c1cb047d266903",
+  "name": "One Arm Dumbbell Bench Press",
+  "was": "dumbbell-bench-press"
+ },
+ {
+  "id": "5097a091d93c57849f18046ddca2e99d",
+  "name": "Bent Over Two-Dumbbell Row",
+  "was": "dumbbell-bent-over-row"
+ },
+ {
+  "id": "451fdf2dd66654b0b9b7282fca806682",
+  "name": "Bent Over Two-Dumbbell Row With Palms In",
+  "was": "dumbbell-bent-over-row"
+ },
+ {
+  "id": "c06a436572f05237b7d44562555e05be",
+  "name": "Dumbbell Flyes",
+  "was": "dumbbell-fly"
+ },
+ {
+  "id": "e5e0e1b6090851e090264208945a58ac",
+  "name": "One-Arm Flat Bench Dumbbell Flye",
+  "was": "dumbbell-fly"
+ },
+ {
+  "id": "3dd4009223fa538ba15d1d90ecaa0485",
+  "name": "Sled Overhead Triceps Extension",
+  "was": "dumbbell-overhead-tricep-extension"
+ },
+ {
+  "id": "6d9e732d0c8a57d3bd2ff4497ae107ac",
+  "name": "Dumbbell Shrug",
+  "was": "dumbbell-shrug"
+ },
+ {
+  "id": "a1eedd6e4aa753df9a032c9d147c9a13",
+  "name": "Dumbbell Side Bend",
+  "was": "dumbbell-side-bend"
+ },
+ {
+  "id": "cdcb4f048fd25033b4f36769160e5724",
+  "name": "Close-Grip EZ Bar Curl",
+  "was": "ez-bar-curl"
+ },
+ {
+  "id": "9ed1ee307619510d849369b12f9ef51a",
+  "name": "Close-Grip EZ-Bar Curl with Band",
+  "was": "ez-bar-curl"
+ },
+ {
+  "id": "79d821ebf2e75554bac61a4fe79d941c",
+  "name": "EZ-Bar Curl",
+  "was": "ez-bar-curl"
+ },
+ {
+  "id": "db1d08da606c54508de594a7ff066b98",
+  "name": "Face Pull",
+  "was": "face-pull"
+ },
+ {
+  "id": "c003c9c77b445384b8a49e9b54a0765c",
+  "name": "Flutter Kicks",
+  "was": "flutter-kick"
+ },
+ {
+  "id": "572d5a8229525d81b6bba76f50326498",
+  "name": "Front Dumbbell Raise",
+  "was": "front-raise"
+ },
+ {
+  "id": "ec2f0c55196b5ecf8a894d059f65b4ac",
+  "name": "Front Two-Dumbbell Raise",
+  "was": "front-raise"
+ },
+ {
+  "id": "5013c15eff345452bafc653f536023d5",
+  "name": "Front Barbell Squat",
+  "was": "front-squat"
+ },
+ {
+  "id": "cbc42211e8205fe9805f91831f94b007",
+  "name": "Front Barbell Squat To A Bench",
+  "was": "front-squat"
+ },
+ {
+  "id": "9e562228f0b95b159d9e982e2bbb7a1d",
+  "name": "Front Squat (Clean Grip)",
+  "was": "front-squat"
+ },
+ {
+  "id": "b7300f66a09f5619a944193f03a5874d",
+  "name": "Goblet Squat",
+  "was": "goblet-squat"
+ },
+ {
+  "id": "83ccfc56a11a5463928dd07de17d50f7",
+  "name": "Good Morning",
+  "was": "good-morning"
+ },
+ {
+  "id": "9708d4a20b635ab48481b652dd9a01d5",
+  "name": "Seated Good Mornings",
+  "was": "good-morning"
+ },
+ {
+  "id": "56214c06528b51a299c1407833b7bf06",
+  "name": "Hack Squat",
+  "was": "hack-squat"
+ },
+ {
+  "id": "b0ae6c46f5715d078ccbb6de2c994edb",
+  "name": "Alternate Hammer Curl",
+  "was": "hammer-curl"
+ },
+ {
+  "id": "ccdf97c204c6525292eb6ad510e21c16",
+  "name": "Hammer Curls",
+  "was": "hammer-curl"
+ },
+ {
+  "id": "bbd31f9ecfb854488ed4bf488e9ba4e9",
+  "name": "Hanging Leg Raise",
+  "was": "hanging-leg-raise"
+ },
+ {
+  "id": "4661998cd4d055d69442b3f6e4dbe2dd",
+  "name": "Barbell Hip Thrust",
+  "was": "hip-thrust"
+ },
+ {
+  "id": "795d6b5f45eb588592b1696f181a841c",
+  "name": "Barbell Incline Bench Press - Medium Grip",
+  "was": "incline-bench-press"
+ },
+ {
+  "id": "b5c2ffe0fd3354cdb64b60f7658006a9",
+  "name": "Incline Cable Flye",
+  "was": "incline-cable-fly"
+ },
+ {
+  "id": "3a45ad9de1205c718d7e09eb43e21f18",
+  "name": "Alternate Incline Dumbbell Curl",
+  "was": "incline-dumbbell-curl"
+ },
+ {
+  "id": "1be93030394859a2b3134ce01de20b9b",
+  "name": "Incline Dumbbell Curl",
+  "was": "incline-dumbbell-curl"
+ },
+ {
+  "id": "6f077c12e315532c9148b6f4c2803ecd",
+  "name": "Hammer Grip Incline DB Bench Press",
+  "was": "incline-dumbbell-press"
+ },
+ {
+  "id": "d637360b6268573e83e7018ee8deb14a",
+  "name": "Incline Dumbbell Press",
+  "was": "incline-dumbbell-press"
+ },
+ {
+  "id": "0dde06b2cc5459929e2f00217716a211",
+  "name": "Incline Push-Up",
+  "was": "incline-push-up"
+ },
+ {
+  "id": "cda59d697151524bbbe4b26cd468645b",
+  "name": "Incline Push-Up Close-Grip",
+  "was": "incline-push-up"
+ },
+ {
+  "id": "ff795d0b30c25302a9990d7d58b08c64",
+  "name": "Incline Push-Up Medium",
+  "was": "incline-push-up"
+ },
+ {
+  "id": "978fbb5a155c51cdb15ef208dea7f8bb",
+  "name": "Incline Push-Up Reverse Grip",
+  "was": "incline-push-up"
+ },
+ {
+  "id": "bedd61b322745f5a948d0fdfeaf65cbe",
+  "name": "Incline Push-Up Wide",
+  "was": "incline-push-up"
+ },
+ {
+  "id": "469ab91cc0fc54a2821741047586cc65",
+  "name": "Inverted Row",
+  "was": "inverted-row"
+ },
+ {
+  "id": "f97f233805785d8a967360bb96414ca5",
+  "name": "Weighted Jump Squat",
+  "was": "jump-squat"
+ },
+ {
+  "id": "56c4ee3bdc975d0f92900b1f6de1125b",
+  "name": "One-Arm Kettlebell Swings",
+  "was": "kettlebell-swing"
+ },
+ {
+  "id": "0a1c8d76dcd05fbb9d59ac208761c6a2",
+  "name": "One Arm Lat Pulldown",
+  "was": "lat-pulldown"
+ },
+ {
+  "id": "d090342806455a07a8c15d13a0d07f87",
+  "name": "Standing Leg Curl",
+  "was": "leg-curl"
+ },
+ {
+  "id": "251a208d3a8d54c0b4b431b38ade2607",
+  "name": "Leg Extensions",
+  "was": "leg-extension"
+ },
+ {
+  "id": "4cf90a2ef9b95306a0971dea7037e132",
+  "name": "Single-Leg Leg Extension",
+  "was": "leg-extension"
+ },
+ {
+  "id": "74968c7b8913581d8620428d7b4c1b33",
+  "name": "Leg Press",
+  "was": "leg-press"
+ },
+ {
+  "id": "2bca8b3495a6531b9e809393c02023d6",
+  "name": "Smith Machine Leg Press",
+  "was": "leg-press"
+ },
+ {
+  "id": "c8a4a186d42f51ebaee890342fec8e72",
+  "name": "Lying Leg Curls",
+  "was": "lying-leg-curl"
+ },
+ {
+  "id": "85e33dde28795a829235b270d041adaf",
+  "name": "Flat Bench Lying Leg Raise",
+  "was": "lying-leg-raise"
+ },
+ {
+  "id": "c625d07050de50adb11486a123143af9",
+  "name": "Leverage Chest Press",
+  "was": "machine-chest-press"
+ },
+ {
+  "id": "3b9355799df4572cb1944a45b9d5a11d",
+  "name": "Machine Bench Press",
+  "was": "machine-chest-press"
+ },
+ {
+  "id": "dc988be8dd945928a169d1c6772027fe",
+  "name": "Leverage Shoulder Press",
+  "was": "machine-shoulder-press"
+ },
+ {
+  "id": "87aec6b35b475b58b8857f68ff17f4c8",
+  "name": "Machine Shoulder (Military) Press",
+  "was": "machine-shoulder-press"
+ },
+ {
+  "id": "98abbb89dbf75d68b99eac3a41a5bb04",
+  "name": "Mountain Climbers",
+  "was": "mountain-climber"
+ },
+ {
+  "id": "6a835bf921715f078e700c353b5533c8",
+  "name": "One-Arm Dumbbell Row",
+  "was": "one-arm-dumbbell-row"
+ },
+ {
+  "id": "8d4d3614ba405a9cb78bf2561ed13f87",
+  "name": "Barbell Shoulder Press",
+  "was": "overhead-press"
+ },
+ {
+  "id": "f58565fc6ca6566ca9f954886312ed76",
+  "name": "Seated Barbell Military Press",
+  "was": "overhead-press"
+ },
+ {
+  "id": "b5acbf0591a55fbe888fc7641615c6c8",
+  "name": "Standing Military Press",
+  "was": "overhead-press"
+ },
+ {
+  "id": "a7cea079fd6d51de8397b0a8094eb274",
+  "name": "Cable Rope Overhead Triceps Extension",
+  "was": "overhead-tricep-extension"
+ },
+ {
+  "id": "80bc7c9dc810550c8d3ac220dc843afa",
+  "name": "Pallof Press",
+  "was": "pallof-press"
+ },
+ {
+  "id": "b25dfa33d8bd5cff92d70c3b6a1e88cd",
+  "name": "Butterfly",
+  "was": "pec-deck"
+ },
+ {
+  "id": "a72d81ac8fab564490004d264332f3a6",
+  "name": "Plank",
+  "was": "plank"
+ },
+ {
+  "id": "1fa027efa35d54389dfd70274ae73e2f",
+  "name": "Front Plate Raise",
+  "was": "plate-front-raise"
+ },
+ {
+  "id": "69a4ac6462ad57188b62920130fc050e",
+  "name": "Machine Preacher Curls",
+  "was": "preacher-curl"
+ },
+ {
+  "id": "e617ba0555705fe998e916675ed896c2",
+  "name": "Pullups",
+  "was": "pull-up"
+ },
+ {
+  "id": "d56472889c5b55f7ad598ee2503e81b2",
+  "name": "Push Press",
+  "was": "push-press"
+ },
+ {
+  "id": "085287be05155fee8e25b8fb7c315a2b",
+  "name": "Close-Grip Push-Up off of a Dumbbell",
+  "was": "push-up"
+ },
+ {
+  "id": "d262c30c568f5e3aac17299c5ef6eaef",
+  "name": "Pushups",
+  "was": "push-up"
+ },
+ {
+  "id": "4512c71c0e7455d08505ede7415b6285",
+  "name": "Pushups (Close and Wide Hand Positions)",
+  "was": "push-up"
+ },
+ {
+  "id": "6aeddc79638b5ad1add19117c19d6b47",
+  "name": "Single-Arm Push-Up",
+  "was": "push-up"
+ },
+ {
+  "id": "c954effd15575bb3b16b390dc3b90a06",
+  "name": "Rack Pull with Bands",
+  "was": "rack-pull"
+ },
+ {
+  "id": "64270968a982576dbb3d03a7f983503a",
+  "name": "Rack Pulls",
+  "was": "rack-pull"
+ },
+ {
+  "id": "be4bbb522ccd5be7a203488823e7f151",
+  "name": "Bent Over Dumbbell Rear Delt Raise With Head On Bench",
+  "was": "rear-delt-fly"
+ },
+ {
+  "id": "147c886ed8915d32a543188c4d1918c9",
+  "name": "Lying Rear Delt Raise",
+  "was": "rear-delt-fly"
+ },
+ {
+  "id": "74f9aea1de635c66ae8bddc5281c58ab",
+  "name": "Reverse Crunch",
+  "was": "reverse-crunch"
+ },
+ {
+  "id": "1ba0c160205d55df892e9ab57626742a",
+  "name": "Reverse Barbell Curl",
+  "was": "reverse-curl"
+ },
+ {
+  "id": "a721f75ccfa15d7c88db8b86420845ce",
+  "name": "Reverse Hyperextension",
+  "was": "reverse-hyperextension"
+ },
+ {
+  "id": "8d6592cc2eae51ccbeecab63eb0d39da",
+  "name": "Dumbbell Rear Lunge",
+  "was": "reverse-lunge"
+ },
+ {
+  "id": "e3809174b5ad5aae8fa5e93719367720",
+  "name": "Reverse Machine Flyes",
+  "was": "reverse-pec-deck"
+ },
+ {
+  "id": "1668f2d275a8537a88f0e22b47241605",
+  "name": "Romanian Deadlift",
+  "was": "romanian-deadlift"
+ },
+ {
+  "id": "d6af527af3b7564da79d97d34653b4da",
+  "name": "Triceps Pushdown - Rope Attachment",
+  "was": "rope-tricep-pushdown"
+ },
+ {
+  "id": "409da7569367587c816892b1fb37c89e",
+  "name": "Triceps Pushdown - V-Bar Attachment",
+  "was": "rope-tricep-pushdown"
+ },
+ {
+  "id": "0739c5d3ceac5358ab9019d0960fe118",
+  "name": "Russian Twist",
+  "was": "russian-twist"
+ },
+ {
+  "id": "c9923c14a481537d875928c019651555",
+  "name": "Scapular Pull-Up",
+  "was": "scapular-pull-up"
+ },
+ {
+  "id": "d3362dcbda325f51806fe4bf3db327a2",
+  "name": "Seated Calf Raise",
+  "was": "seated-calf-raise"
+ },
+ {
+  "id": "3829865920e053d99faf13845104042e",
+  "name": "Dumbbell Shoulder Press",
+  "was": "seated-dumbbell-press"
+ },
+ {
+  "id": "e44ae3524e785f7a9b96cd5b244947e8",
+  "name": "Seated Leg Curl",
+  "was": "seated-leg-curl"
+ },
+ {
+  "id": "cde7c9267e925c919a5ececd7fc06ba2",
+  "name": "Seated Cable Rows",
+  "was": "seated-row"
+ },
+ {
+  "id": "ea822dec803c5bca92dc8fbdc53e78aa",
+  "name": "Barbell Shrug",
+  "was": "shrug"
+ },
+ {
+  "id": "d7d20a20d2ae5d7e830ad911ad5195d9",
+  "name": "Single Leg Glute Bridge",
+  "was": "single-leg-glute-bridge"
+ },
+ {
+  "id": "7f2a5cf3eec95728bb9f72a312e3fac9",
+  "name": "Weighted Sissy Squat",
+  "was": "sissy-squat"
+ },
+ {
+  "id": "be0d4270558a5b4f887acf0bc7362804",
+  "name": "EZ-Bar Skullcrusher",
+  "was": "skull-crusher"
+ },
+ {
+  "id": "ae183ea6c1735d8ba2ce0c322495a858",
+  "name": "Smith Machine Bench Press",
+  "was": "smith-machine-bench-press"
+ },
+ {
+  "id": "71bc87182d0c57b190a5d039315d98d8",
+  "name": "Smith Machine Close-Grip Bench Press",
+  "was": "smith-machine-bench-press"
+ },
+ {
+  "id": "23a81730d5cb5ae4b02a188fb89e6473",
+  "name": "Smith Machine Squat",
+  "was": "smith-machine-squat"
+ },
+ {
+  "id": "a46d64e439a853ae9e329b83bc91278b",
+  "name": "Split Squat with Dumbbells",
+  "was": "split-squat"
+ },
+ {
+  "id": "05d84ca08cf15652a2a5d0e544f4ac94",
+  "name": "Barbell Squat",
+  "was": "squat"
+ },
+ {
+  "id": "588726faac145fb08ae67b33791fd1f3",
+  "name": "Barbell Squat To A Bench",
+  "was": "squat"
+ },
+ {
+  "id": "8cd63bacdad750b7a183e06ae1bc02fe",
+  "name": "Squat with Bands",
+  "was": "squat"
+ },
+ {
+  "id": "672960bc31e55fe69596e9ac8bb2af99",
+  "name": "Squats - With Bands",
+  "was": "squat"
+ },
+ {
+  "id": "8832935b7dd7513eaaba5e41ef0d0a98",
+  "name": "Weighted Squat",
+  "was": "squat"
+ },
+ {
+  "id": "f3fc62e4fecd500c9aef782831d0db54",
+  "name": "Smith Machine Calf Raise",
+  "was": "standing-calf-raise"
+ },
+ {
+  "id": "d38698d303895dd28ab4ce5e74c9e235",
+  "name": "Standing Calf Raises",
+  "was": "standing-calf-raise"
+ },
+ {
+  "id": "9fb151bcc2c95b10b5edd1fe739f0819",
+  "name": "Standing Alternating Dumbbell Press",
+  "was": "standing-dumbbell-press"
+ },
+ {
+  "id": "5e245c6d1041578790a79d0ab0248093",
+  "name": "Standing Dumbbell Press",
+  "was": "standing-dumbbell-press"
+ },
+ {
+  "id": "93bd03b7eb755669b9612807f58ca9a9",
+  "name": "Dumbbell Step Ups",
+  "was": "step-up"
+ },
+ {
+  "id": "1f890340318552e18e954a26bd6bb4c6",
+  "name": "Straight-Arm Pulldown",
+  "was": "straight-arm-pulldown"
+ },
+ {
+  "id": "baf2f922ef3b586cbd9fbb48f6f3099a",
+  "name": "Sumo Deadlift",
+  "was": "sumo-deadlift"
+ },
+ {
+  "id": "2038802c13705cbe954f6c5afcbc7dfb",
+  "name": "Sumo Deadlift with Bands",
+  "was": "sumo-deadlift"
+ },
+ {
+  "id": "3c8fe7426bd15e338e3737e7ba412e1a",
+  "name": "Lying T-Bar Row",
+  "was": "t-bar-row"
+ },
+ {
+  "id": "a1b459b9188d569a8aebbe9fbed54e11",
+  "name": "T-Bar Row with Handle",
+  "was": "t-bar-row"
+ },
+ {
+  "id": "3c48eda953e456af87db2ceb052bd893",
+  "name": "Trap Bar Deadlift",
+  "was": "trap-bar-deadlift"
+ },
+ {
+  "id": "3bc3039fbb765c78a298b658f0dbce4c",
+  "name": "Tricep Dumbbell Kickback",
+  "was": "tricep-kickback"
+ },
+ {
+  "id": "1539b025909f5454b388fde12e1a5d3d",
+  "name": "Reverse Grip Triceps Pushdown",
+  "was": "tricep-pushdown"
+ },
+ {
+  "id": "a7ea7d748f3f52bba5e1c9040f04e887",
+  "name": "Triceps Pushdown",
+  "was": "tricep-pushdown"
+ },
+ {
+  "id": "74657eeef34d5c529e3b1a98d9349fe6",
+  "name": "Upright Barbell Row",
+  "was": "upright-row"
+ },
+ {
+  "id": "1878dc3d217c5f4facbb706c235017f4",
+  "name": "Bodyweight Walking Lunge",
+  "was": "walking-lunge"
+ },
+ {
+  "id": "6d91b8cb05bf5e95843cd6e332a8a29c",
+  "name": "Weighted Crunches",
+  "was": "weighted-crunch"
+ },
+ {
+  "id": "73fb37cf8213556aaf767fb3a0a645b6",
+  "name": "Wide-Grip Lat Pulldown",
+  "was": "wide-grip-lat-pulldown"
+ },
+ {
+  "id": "c1156ca9a47458e0ba0b65e6f330bc20",
+  "name": "Push-Up Wide",
+  "was": "wide-push-up"
+ }
+]

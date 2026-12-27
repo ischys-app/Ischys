@@ -885,7 +885,7 @@
   "settings.privacyPolicy": "Política de privacidad",
   "settings.sourceCode": "Código fuente",
   "settings.aboutRow": "Acerca de Ischys",
-  "settings.aboutBody": "Rastreador de entrenamientos privado, en el dispositivo.\n\nversión {version}\n\nIlustraciones de ejercicios de Workout Guide y Everkinetic, con licencia\nCC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0).\n\nΙσχύς — fuerza.",
+  "settings.aboutBody": "Rastreador de entrenamientos privado, en el dispositivo.\n\nversión {version}\n\nΙσχύς — fuerza.",
   "import.title": "Importar historial",
   "import.close": "Cerrar",
   "import.chooseTitle": "Elige una exportación para importar",

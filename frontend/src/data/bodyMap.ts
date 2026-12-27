@@ -3,8 +3,7 @@
  *
  * Made for this project: the muscle outlines are authored in tools/muscle-map
  * and projected onto a CC0 base body, so the art ships under the repo's own
- * licence — unlike the exercise line art, which is CC BY-SA and carries
- * attribution.
+ * licence. The exercise pictures (lib/exerciseArt.ts) pose the same body.
  *
  * Each region is one or more paths rather than one big path, because a region
  * has to be filled and tapped independently: lighting up muscle by muscle is

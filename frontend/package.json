@@ -54,6 +54,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "art:bodymap": "node scripts/build-body-map.mjs",
+    "art:exercises": "node scripts/build-exercise-art.mjs",
     "lint:la": "bash scripts/lint-live-activity.sh",
     "test": "npm run lint:la && node --test \"src/**/*.test.ts\" \"modules/**/*.test.ts\" \"scripts/**/*.test.js\"",
     "test:watch": "bash scripts/test-watch-logic.sh",

@@ -941,7 +941,7 @@
   "settings.privacyPolicy": "Политика конфиденциальности",
   "settings.sourceCode": "Исходный код",
   "settings.aboutRow": "О Ischys",
-  "settings.aboutBody": "Приватный трекер тренировок на устройстве.\n\nверсия {version}\n\nИллюстрации упражнений от Workout Guide и Everkinetic, лицензия\nCC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0).\n\nΙσχύς — сила.",
+  "settings.aboutBody": "Приватный трекер тренировок на устройстве.\n\nверсия {version}\n\nΙσχύς — сила.",
   "import.title": "Импорт истории",
   "import.close": "Закрыть",
   "import.chooseTitle": "Выберите экспорт для импорта",

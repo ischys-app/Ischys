@@ -17,7 +17,7 @@ import { buildWeeklyBars, WEEK_BARS, type WeeklyBars } from '../../src/lib/weekl
 import { DEFAULT_NAME, setProfileName } from '../../src/lib/profileName';
 import { BodyMap } from '../../src/components/BodyMap';
 import { aggregateMuscleWork, isNeglected } from '../../src/domain/muscleMap';
-import type { Figure } from '../../src/data/bodyMap';
+import { loadBodyFigure, useBodyFigure } from '../../src/lib/bodyFigure';
 import { muscleWorkEntries } from '../../src/data/muscleMapRepo';
 import { getSettings } from '../../src/data/settingsRepo';
 import { latestMeasurements, type MeasurementRow } from '../../src/data/measurementsRepo';
@@ -57,7 +57,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [healthConnected, setHealthConnected] = useState(false);
   const [muscle, setMuscle] = useState<{ work: Map<string, number>; historyDays: number } | null>(null);
-  const [figure, setFigure] = useState<Figure>('male');
+  const figure = useBodyFigure();
   const [measurements, setMeasurements] = useState<Map<MetricId, MeasurementRow>>(new Map());
 
   useEffect(() => {
@@ -98,11 +98,7 @@ export default function Profile() {
       }
 
       let cancelled = false;
-      void getSettings()
-        .then((s) => {
-          if (!cancelled) setFigure(s.body_figure);
-        })
-        .catch(() => {});
+      void loadBodyFigure(getSettings);
       void muscleWorkEntries(7)
         .then((r) => {
           if (cancelled) return;

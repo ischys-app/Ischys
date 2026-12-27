@@ -1,0 +1,6 @@
+__pycache__/
+pylib
+out/*/*.npz
+out/*/*.exr
+out/*/*.png
+out/*.html

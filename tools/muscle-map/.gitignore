@@ -3,5 +3,5 @@ out/*/*.npz
 out/*/*.exr
 out/*/*.png
 out/*/*.svg
-pylib/
+pylib
 __pycache__/

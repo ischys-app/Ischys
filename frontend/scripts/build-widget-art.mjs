@@ -2,22 +2,23 @@
 /**
  * build-widget-art.mjs
  *
- * Rasterises the bundled exercise line-art into an asset catalog the Live
+ * Rasterises the bundled exercise pictures into an asset catalog the Live
  * Activity widget can read.
  *
  * The widget extension is a separate process with no JS runtime, so it cannot
- * reach `src/data/exerciseArt.generated.ts` — the vector data the app draws
- * from. It needs real images inside its own bundle. This script produces them:
- * one imageset per slug, white silhouette on transparent, @2x and @3x for the
- * card's 46pt thumbnail slot.
+ * reach the vector data the app draws from. It needs real images inside its own
+ * bundle. This script produces them: one imageset per slug, white silhouette on
+ * transparent, @2x and @3x for the card's 46pt thumbnail slot.
  *
- * Only ONE frame is emitted. The card is a still at thumbnail size, and the
- * mid-movement pose (frame 2 of 3) reads as the exercise far better than the
- * start pose, which for most lifts is just a figure standing.
+ * One still per picture: the male figure (the widget cannot read the figure
+ * setting), the middle frame, cropped to the figure. Body and equipment only,
+ * as one silhouette: the image is a template that iOS recolours, so it carries
+ * no lit muscles (design handoff "Exercise art", Lock Screen).
  *
- * Source of truth stays `exerciseArt.generated.ts` — this script imports it, so
- * it can never disagree with what the app draws. Re-run it after
- * `build-exercise-art.mjs`.
+ * The source stays the generated art, which this script imports, so it can
+ * never disagree with what the app draws. Re-run it after
+ * `build-exercise-art.mjs`: it records what each still was made from in
+ * `widget-art.manifest.json`, and `npm test` fails while a still is stale.
  *
  * Usage:
  *   node scripts/build-widget-art.mjs [--dry-run] [--frame=<1|2|3>]
@@ -33,7 +34,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ART_FRAMES, ART_VIEWBOX } from '../src/data/exerciseArt.generated.ts';
+import { ART_SLUGS } from '../src/data/exerciseArt.generated.ts';
+import { ART_MALE } from '../src/data/exerciseArt.male.generated.ts';
+import { stillFrame, stillSource } from './widget-art-source.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_DIR = path.resolve(SCRIPT_DIR, '..');
@@ -45,6 +48,9 @@ const CATALOG_DIR = path.join(FRONTEND_DIR, 'targets', 'ischys-widget', 'Assets.
 /** Namespaced, so a slug can never collide with another asset name. */
 const GROUP = 'ExerciseArt';
 const GROUP_DIR = path.join(CATALOG_DIR, GROUP);
+
+/** Kept beside the script, not in the catalog: Xcode would bundle it. */
+const MANIFEST = path.join(SCRIPT_DIR, 'widget-art.manifest.json');
 
 /** The card's thumbnail slot is 46pt; the art is inset inside it. */
 const SLOT_PT = 46;
@@ -62,7 +68,7 @@ for (const arg of argv) {
   if (arg !== '--dry-run' && !arg.startsWith('--frame=')) fail(`unknown argument: ${arg}`);
 }
 
-/** 1-based, to match the upstream `frame-N.svg` naming. Frame 2 is mid-movement. */
+/** 1-based. Frame 2 is mid-movement. */
 const FRAME = frameArg ? Number(frameArg) : 2;
 if (!Number.isInteger(FRAME) || FRAME < 1 || FRAME > 3) {
   fail(`--frame must be 1, 2 or 3, got: ${frameArg}`);
@@ -81,21 +87,23 @@ const log = (...args) => console.log(...args);
 // ---------------------------------------------------------------------------
 
 /**
- * A standalone SVG for one frame.
+ * A standalone SVG for one frame, cropped to the picture's tight box.
  *
- * `fill-rule="evenodd"` and the white fill mirror `ExerciseArt.tsx` exactly —
- * the frames are silhouettes with cut-out detail, and the non-zero default would
- * fill the cut-outs in. White (rather than the card's tint) because the imageset
- * is a template: iOS keeps only the alpha and recolours the rest.
+ * White (rather than the card's tint) because the imageset is a template: iOS
+ * keeps only the alpha and recolours the rest.
  */
-const svgFor = (d, px) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ART_VIEWBOX}" width="${px}" height="${px}">` +
-  `<path fill="#FFFFFF" fill-rule="evenodd" d="${d}"/></svg>`;
+const svgFor = (art, frame, px) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${art.tight.join(' ')}" width="${px}" height="${px}">` +
+  [frame.body, frame.equipment]
+    .filter(Boolean)
+    .map((d) => `<path fill="#FFFFFF" fill-rule="evenodd" d="${d}"/>`)
+    .join('') +
+  '</svg>';
 
-function rasterise(d, px, tmpDir, name) {
+function rasterise(art, frame, px, tmpDir, name) {
   const svgPath = path.join(tmpDir, `${name}.svg`);
   const pngPath = path.join(tmpDir, `${name}.png`);
-  fs.writeFileSync(svgPath, svgFor(d, px), 'utf8');
+  fs.writeFileSync(svgPath, svgFor(art, frame, px), 'utf8');
   try {
     execFileSync('sips', ['-s', 'format', 'png', svgPath, '--out', pngPath], { stdio: 'pipe' });
   } catch (err) {
@@ -150,9 +158,9 @@ function main() {
   const t0 = Date.now();
   log(`build-widget-art${DRY_RUN ? ' (dry run)' : ''} — frame ${FRAME} of 3`);
 
-  const slugs = Object.keys(ART_FRAMES).sort();
-  if (slugs.length === 0) fail('ART_FRAMES is empty — run scripts/build-exercise-art.mjs first');
-  log(`  slugs: ${slugs.length}, viewBox ${ART_VIEWBOX}`);
+  const slugs = [...ART_SLUGS].sort();
+  if (slugs.length === 0) fail('there are no pictures: run scripts/build-exercise-art.mjs first');
+  log(`  slugs: ${slugs.length}`);
 
   if (DRY_RUN) {
     log(`  would write ${slugs.length * SCALES.length} PNGs into ${path.relative(FRONTEND_DIR, GROUP_DIR)}`);
@@ -169,20 +177,24 @@ function main() {
     writeIfChanged(path.join(GROUP_DIR, 'Contents.json'), GROUP_CONTENTS);
 
     for (const slug of slugs) {
-      const frames = ART_FRAMES[slug];
-      const d = frames[FRAME - 1] ?? frames[0];
-      if (!d) throw new Error(`${slug}: no path data for frame ${FRAME}`);
+      const art = ART_MALE[slug];
+      const frame = stillFrame(art, FRAME);
+      if (!frame?.body) throw new Error(`${slug}: no path data for frame ${FRAME}`);
 
       const dir = path.join(GROUP_DIR, `${slug}.imageset`);
       fs.mkdirSync(dir, { recursive: true });
       if (writeIfChanged(path.join(dir, 'Contents.json'), imagesetContents(slug))) changed++;
 
       for (const scale of SCALES) {
-        const png = rasterise(d, SLOT_PT * scale, tmpDir, `${slug}@${scale}x`);
+        const png = rasterise(art, frame, SLOT_PT * scale, tmpDir, `${slug}@${scale}x`);
         bytes += png.length;
         if (writeIfChanged(path.join(dir, `${slug}@${scale}x.png`), png)) changed++;
       }
     }
+
+    // What each still was made from, so the test can tell a stale one.
+    const stills = Object.fromEntries(slugs.map((slug) => [slug, stillSource(ART_MALE[slug], FRAME)]));
+    writeIfChanged(MANIFEST, json({ frame: FRAME, stills }));
 
     // Drop imagesets for slugs the art no longer covers, so a shrunk catalog
     // does not leave orphans shipping in the bundle forever.

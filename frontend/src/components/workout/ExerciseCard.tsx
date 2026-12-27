@@ -5,7 +5,11 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { effortRowLine, type EffortScaleKind } from '../../domain/effort';
 import type { Unit } from '../../domain/units';
-import { exerciseArt } from '../../lib/exerciseArt';
+import { useMemo } from 'react';
+
+import { litRegions } from '../../domain/exerciseArtLit';
+import { useBodyFigure } from '../../lib/bodyFigure';
+import { exerciseArt, musclesOnCard } from '../../lib/exerciseArt';
 import { color, font, themed, withAlpha } from '../../theme/tokens';
 import { textScale } from '../../theme/textScale';
 import { ExerciseArt } from '../ExerciseArt';
@@ -126,6 +130,13 @@ export function ExerciseCard({
   edit,
 }: Props) {
   useThemed();
+  const figure = useBodyFigure();
+  const art = useMemo(() => exerciseArt(exercise.exerciseCatalogId, figure), [exercise.exerciseCatalogId, figure]);
+  // The exercise's own muscles when the card carries them, so an edit shows here too.
+  const lit = useMemo(() => {
+    const own = musclesOnCard(exercise);
+    return litRegions(own.primary, own.secondary);
+  }, [exercise.exerciseCatalogId, exercise.primaryMuscle, (exercise.secondaryMuscles ?? []).join('|')]);
   const hasDone = exercise.sets.some((s) => s.done);
   const firstUndone = exercise.sets.findIndex((s) => !s.done);
   let working = 0;
@@ -141,23 +152,14 @@ export function ExerciseCard({
           accessibilityRole="button"
           accessibilityLabel={t('exerciseCard.about', { name: exercise.name })}
         >
-          {(() => {
-            // Line art when we have it for this movement, initials otherwise.
-            // Held on the first frame here: this is a dense list mid-workout, so a
-            // looping figure in every card would pull focus from logging.
-            const art = exerciseArt(exercise.exerciseCatalogId);
-            return art ? (
-              <ExerciseArt
-                frames={art.frames}
-                viewBox={art.viewBox}
-                size={34}
-                tint={color.text1}
-                animate={false}
-              />
-            ) : (
-              <Text maxFontSizeMultiplier={textScale.fixed} style={styles.avatarText}>{upperDisplay(exercise.initials)}</Text>
-            );
-          })()}
+          {/* The picture when there is one for this movement, initials otherwise.
+              A still: this is a dense list mid-workout, so a looping figure in
+              every card would pull focus from logging. */}
+          {art ? (
+            <ExerciseArt art={art} size={34} lit={lit} tight animate={false} />
+          ) : (
+            <Text maxFontSizeMultiplier={textScale.fixed} style={styles.avatarText}>{upperDisplay(exercise.initials)}</Text>
+          )}
         </Pressable>
         <Pressable style={styles.headerText} onPress={onOpenDetail} disabled={!onOpenDetail}>
           {/* A long name wraps to two lines while editing (E7); live keeps one,

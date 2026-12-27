@@ -23,6 +23,7 @@ import {
   type MuscleWorkEntry,
 } from '../src/domain/muscleMap';
 import { FIGURES, type Figure } from '../src/data/bodyMap';
+import { setBodyFigureLocal } from '../src/lib/bodyFigure';
 import { muscleWorkEntries } from '../src/data/muscleMapRepo';
 import { getSettings, updateSettings } from '../src/data/settingsRepo';
 import { accentA, color, font, themed } from '../src/theme/tokens';
@@ -58,7 +59,9 @@ export default function MuscleMapScreen() {
     let alive = true;
     void getSettings()
       .then((s) => {
-        if (alive) setFigure(s.body_figure);
+        if (!alive) return;
+        setFigure(s.body_figure);
+        setBodyFigureLocal(s.body_figure);
       })
       .catch(() => {
         if (alive) setFigure('male');
@@ -73,7 +76,12 @@ export default function MuscleMapScreen() {
     if (next === figure) return;
     const previous = figure;
     setFigure(next);
-    updateSettings({ body_figure: next }).catch(() => setFigure(previous));
+    // The exercise pictures follow the same setting, through the shared store.
+    setBodyFigureLocal(next);
+    updateSettings({ body_figure: next }).catch(() => {
+      setFigure(previous);
+      if (previous) setBodyFigureLocal(previous);
+    });
   };
 
   useEffect(() => {

@@ -37,6 +37,12 @@ export interface Exercise {
   id: string;
   /** Catalog exercise id (distinct from the workout_exercise id in `id`). */
   exerciseCatalogId?: string;
+  /**
+   * The exercise's muscles by their English names, for the picture. Unset where
+   * the card was built without them: the picture then lights the catalog's.
+   */
+  primaryMuscle?: string | null;
+  secondaryMuscles?: readonly string[];
   name: string;
   initials: string;
   equipment: string;

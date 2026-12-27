@@ -14,4 +14,4 @@ SCULPT=0.14,0.08,0.18 sh run.sh m1 out/male       # male: lean base, wider shoul
 sh run.sh f2 out/female                           # female
 ```
 
-`SCULPT` is `shoulders,waist,arms` as fractions. Body builds are defined in `mhlib.py` (`BODIES`).
+`SCULPT` is `shoulders,waist,arms` as fractions. Body builds are defined in `../bodylib/mhlib.py` (`BODIES`). The body code in `../bodylib/` is shared with `../exercise-art/`.

@@ -83,12 +83,13 @@ If Ischys is useful to you, you can leave an optional tip on
   from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public
   domain). Its exercise *photographs* are deliberately not used; see
   [NOTICE](NOTICE).
-- **Line-art illustrations** for the common movements, animated through the rep,
-  on the exercise screen and the Lock Screen card. Artwork from
-  [Workout Guide](https://github.com/bryllim/workout-guide) /
-  [Everkinetic](https://github.com/everkinetic/data), CC BY-SA 4.0. Coverage is
-  partial on purpose: an illustration is only shown when it depicts that exact
-  movement, so the rest of the catalog shows initials rather than a wrong picture.
+- **Our own exercise pictures** for the common movements: a figure in the pose
+  with the muscles the exercise works lit up, animated through the rep, on the
+  exercise screen, in lists and on the Lock Screen card. Male or female figure,
+  your choice. Made in this repo by [tools/exercise-art](tools/exercise-art).
+  Coverage is partial on purpose: a picture is only shown when it shows that
+  exact movement, so the rest of the catalog shows initials rather than a wrong
+  picture.
 
 ## Platform support
 
@@ -219,15 +220,9 @@ UTC and a non-UTC timezone) gate every change.
 
 **The code is MIT** — see [LICENSE](LICENSE). Clone it, build it, ship it.
 
-**The bundled exercise artwork is not MIT.** It is
-[Workout Guide](https://github.com/bryllim/workout-guide) /
-[Everkinetic](https://github.com/everkinetic/data) line art under
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which permits
-commercial use but asks for credit, a link to the licence, a note of what you
-changed, and that adaptations of the artwork stay under CC BY-SA 4.0. If you
-reuse this repo, carry that attribution across — it applies to
-`frontend/src/data/exerciseArt.generated.ts` and the widget's `ExerciseArt`
-image set, not to the code around them.
+The muscle map figures and the exercise pictures are made in this repo
+([tools/muscle-map](tools/muscle-map), [tools/exercise-art](tools/exercise-art))
+and are MIT like the code.
 
 Fonts are under the SIL Open Font License. Full details and the exact changes
 made to each are in [NOTICE](NOTICE).

@@ -34,6 +34,8 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 
 import { patchExercise } from '../api/workouts';
 import { getDemoUrl, setDemoUrl } from '../lib/exerciseDemoStore';
+import { litRegions } from '../domain/exerciseArtLit';
+import { useBodyFigure } from '../lib/bodyFigure';
 import { exerciseArt } from '../lib/exerciseArt';
 import { accentA, byScheme, color, font, themed } from '../theme/tokens';
 import { ExerciseArt } from './ExerciseArt';
@@ -46,11 +48,17 @@ const isHttpUrl = (u: string) => /^https?:\/\//i.test(u);
 type Props = {
   /** Seeded catalog image, shown when the user has set no demo of their own. */
   fallbackImageUrl?: string | null;
-  /** CC-BY-SA attribution for `fallbackImageUrl`. */
+  /** Credit for `fallbackImageUrl`, when the image carries one. */
   imageAuthor?: string | null;
   exerciseId: string;
   /** Server-provided demo URL, if any. Falls back to SecureStore. */
   initialUrl: string | null;
+  /**
+   * The exercise's muscles as it stands now (stored English names), which the
+   * bundled picture lights. An edited exercise lights what it now says it works.
+   */
+  primaryMuscle?: string | null;
+  secondaryMuscles?: readonly string[];
 };
 
 // ---------------------------------------------------------------------------
@@ -80,7 +88,14 @@ function safeHost(url: string): string {
 // Component
 // ---------------------------------------------------------------------------
 
-export function DemoSlot({ exerciseId, initialUrl, fallbackImageUrl, imageAuthor }: Props) {
+export function DemoSlot({
+  exerciseId,
+  initialUrl,
+  fallbackImageUrl,
+  imageAuthor,
+  primaryMuscle,
+  secondaryMuscles,
+}: Props) {
   useThemed();
   const [url, setUrl] = useState<string | null>(initialUrl && initialUrl.length ? initialUrl : null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -127,6 +142,8 @@ export function DemoSlot({ exerciseId, initialUrl, fallbackImageUrl, imageAuthor
           fallbackImageUrl={fallbackImageUrl}
           imageAuthor={imageAuthor}
           exerciseId={exerciseId}
+          primaryMuscle={primaryMuscle}
+          secondaryMuscles={secondaryMuscles}
         />
       )}
       <UrlEditorModal
@@ -148,25 +165,31 @@ function EmptyTile({
   fallbackImageUrl,
   imageAuthor,
   exerciseId,
+  primaryMuscle,
+  secondaryMuscles,
 }: {
   onPasteUrl: () => void;
   fallbackImageUrl?: string | null;
   imageAuthor?: string | null;
   exerciseId: string;
+  primaryMuscle?: string | null;
+  secondaryMuscles?: readonly string[];
 }) {
   useThemed();
+  const figure = useBodyFigure();
+  const art = useMemo(() => exerciseArt(exerciseId, figure), [exerciseId, figure]);
+  const lit = useMemo(() => litRegions(primaryMuscle, secondaryMuscles), [primaryMuscle, secondaryMuscles]);
   const onUpload = () =>
     Alert.alert(t('demo.comingSoon'), t('demo.comingSoonBody'));
 
-  // Bundled line-art loop, when we have artwork for this movement. Only a subset
-  // of the catalog is covered, so this is a bonus over the empty state, not a
-  // replacement for it — everything else still falls through below.
-  const art = exerciseArt(exerciseId);
+  // The bundled picture loop, when there is one for this movement. Only part of
+  // the catalog is covered, so this is a bonus over the empty state, not a
+  // replacement for it: everything else still falls through below.
   if (art) {
     return (
       <>
         <View style={styles.tileImage}>
-          <ExerciseArt frames={art.frames} viewBox={art.viewBox} size={170} />
+          <ExerciseArt art={art} size={170} lit={lit} />
         </View>
         {/* The drawing identifies the movement; the HOW TO steps below it are the
             actual form guidance. Saying so keeps a schematic figure from being

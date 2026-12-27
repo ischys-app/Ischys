@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ActivityDay, ActivityMapOut, WorkoutListItem } from '../../src/api/types';
 import { countWorkouts, deleteWorkout, getActivityMap, listWorkouts } from '../../src/api/workouts';
 import { beginWorkout } from '../../src/lib/startWorkoutFlow';
-import { ClockCenteredIcon, PlayIcon } from '../../src/components/icons';
+import { ClockCenteredIcon, PlayIcon, ShareIcon } from '../../src/components/icons';
+import { ShareTextSheet } from '../../src/components/ShareTextSheet';
 import { WorkoutCard } from '../../src/components/WorkoutCard';
 import {
   addDays,
@@ -197,6 +198,7 @@ export default function History() {
     );
   };
 
+  const [shareOpen, setShareOpen] = useState(false);
   const loaded = workouts !== null && activity !== null;
   const totalCount = total;
   const sections = useMemo(() => (workouts ? groupWorkouts(workouts) : []), [workouts]);
@@ -312,9 +314,24 @@ export default function History() {
       >
         <Text style={styles.title}>{t('tabs.history')}</Text>
         {loaded && (
-          <Text style={styles.count}>{t('history.count', { count: totalCount })}</Text>
+          <View style={styles.headerRight}>
+            <Text style={styles.count}>{t('history.count', { count: totalCount })}</Text>
+            {totalCount > 0 && (
+              <Pressable
+                onPress={() => setShareOpen(true)}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={t('shareText.button')}
+                style={({ pressed }) => [styles.shareBtn, pressed && styles.shareBtnPressed]}
+              >
+                <ShareIcon size={17} color={color.text2} />
+              </Pressable>
+            )}
+          </View>
         )}
       </View>
+
+      <ShareTextSheet visible={shareOpen} onClose={() => setShareOpen(false)} />
     </View>
   );
 }
@@ -368,12 +385,22 @@ const styles = themed(() =>
       right: 0,
       zIndex: 20,
       flexDirection: 'row',
-      alignItems: 'baseline',
+      alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 20,
       paddingBottom: 12,
       backgroundColor: color.bg,
     },
+    headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    shareBtn: {
+      width: 34,
+      height: 34,
+      borderRadius: 9,
+      backgroundColor: color.surface2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    shareBtnPressed: { opacity: 0.7 },
     title: {
       fontFamily: font.displayBold,
       fontSize: 26,

@@ -35,6 +35,8 @@ type Props = {
   /** Days of training history, for the neglect rule. */
   historyDays: number;
   hidden?: Set<string>;
+  /** A plain picture of the body with no data: drawn bolder so it reads on any card. */
+  preview?: boolean;
   /** Region whose shapes get the accent outline, on both halves. */
   selected?: string | null;
   /** Tapping a region opens its breakdown. Omitted → the diagram is inert. */
@@ -48,6 +50,7 @@ export const BodyMap = memo(function BodyMap({
   work,
   historyDays,
   hidden,
+  preview,
   selected,
   onPressRegion,
   width = 150,
@@ -69,7 +72,7 @@ export const BodyMap = memo(function BodyMap({
         // dashes when the prop goes away, so a changed outline gets a fresh path.
         key={`${s.name}-${i}-${isSelected ? 'sel' : neglected ? 'gap' : 'plain'}`}
         d={s.d}
-        fill={isHidden ? color.surface2 : TINT[tintFor(sets)]}
+        fill={preview ? color.text2 : isHidden ? color.surface2 : TINT[tintFor(sets)]}
         stroke={isSelected ? color.accent : neglected ? color.warning : undefined}
         strokeWidth={isSelected ? 1.3 : neglected ? 0.8 : 0}
         strokeDasharray={neglected ? '2 1.6' : undefined}
@@ -82,7 +85,7 @@ export const BodyMap = memo(function BodyMap({
     <View style={styles.wrap}>
       <Svg width={width} height={height} viewBox={`0 0 ${BODY_VIEWBOX.width} ${BODY_VIEWBOX.height}`}>
         {/* The silhouette first, so muscles draw over it. */}
-        <Path d={art.outline} fill={color.surface2} />
+        <Path d={art.outline} fill={preview ? color.text3 : color.surface2} />
         <G>{art.shapes.map(half)}</G>
         <G transform={MIRROR}>{art.shapes.map(half)}</G>
       </Svg>

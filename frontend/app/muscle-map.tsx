@@ -236,7 +236,7 @@ export default function MuscleMapScreen() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
               >
-                <BodyMap side="front" figure={f} work={NO_WORK} historyDays={0} width={104} />
+                <BodyMap side="front" figure={f} work={NO_WORK} historyDays={0} width={104} preview />
                 <Text style={[styles.figureOptionText, on && styles.figureOptionTextOn]}>
                   {t(f === 'male' ? 'muscleMap.figureMale' : 'muscleMap.figureFemale')}
                 </Text>

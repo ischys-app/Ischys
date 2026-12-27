@@ -5,10 +5,10 @@ any body with the same topology — another build, another pose — can look the
 """
 import sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "pylib"))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, os.path.join(HERE, "pylib"))
 import bpy
 import numpy as np
-import body as B
+from bodylib import body as B, physique
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 name, out = argv[0], argv[1]
@@ -21,48 +21,11 @@ b = B.Body(name)
 v = b.pose(**POSE)
 ref = v if name == "male" else B.Body("male").pose(**POSE)
 
-armw = np.zeros(len(v)); tot = np.zeros(len(v))
-armbones = b.descendants("upperarm01.L") | b.descendants("upperarm01.R")
-for bone, (idx, w) in b.weights.items():
-    tot[idx] += w
-    if bone in armbones:
-        armw[idx] += w
-armw = np.where(tot > 0, armw / np.maximum(tot, 1e-9), 0)
+armw = physique.arm_weight(b)
 
 # Optional physique pass: SCULPT="shoulders,waist,arms" as fractions (wider, narrower, thicker).
 if os.environ.get("SCULPT"):
-    import math
-    sa, sb, sc = (float(t) for t in os.environ["SCULPT"].split(","))
-    sh = b.head("upperarm01.L"); hip = b.head("upperleg01.L")
-    zs, zh = sh[2], hip[2]; zw = zh + 0.42 * (zs - zh)
-    z = v[:, 2]
-    sig = np.where(z > zs, 0.55, 0.55 * (zs - zw))
-    wide = sa * np.exp(-0.5 * ((z - zs) / sig) ** 2)
-    narrow = sb * np.exp(-0.5 * ((z - zw) / (0.45 * (zs - zw))) ** 2)
-    sgn = np.sign(v[:, 0])
-    v = v.copy()
-    # thicken the arms about their own axes first
-    for sx in (1.0, -1.0):
-        side = ".L" if sx > 0 else ".R"
-        S = b.head("upperarm01" + side); E0 = b.head("lowerarm01" + side)
-        W0 = b.head("wrist" + side) if ("wrist" + side) in b.bones else b.tail("lowerarm02" + side)
-        ar, fr = math.radians(17.0), math.radians(21.0)
-        E = S + np.linalg.norm(E0 - S) * np.array([sx * math.sin(ar), 0.0, -math.cos(ar)])
-        fd = np.array([sx * math.sin(fr), -0.06, -math.cos(fr)]); fd /= np.linalg.norm(fd)
-        Wp = E + np.linalg.norm(W0 - E0) * fd
-        m = (armw > 0.02) & (sgn == sx)
-        P = v[m]
-        def near(A, Bp):
-            d = Bp - A; t = np.clip(((P - A) @ d) / (d @ d), 0, 1)
-            return A + t[:, None] * d, t
-        c1, t1 = near(S, E); c2, t2 = near(E, Wp)
-        use2 = np.linalg.norm(P - c2, axis=1) < np.linalg.norm(P - c1, axis=1)
-        c = np.where(use2[:, None], c2, c1)
-        # full at the upper arm, easing off toward the wrist
-        k = np.where(use2, 1.0 - 0.55 * t2, 1.0)
-        v[m] = c + (P - c) * (1 + sc * k * armw[m])[:, None]
-    dx = (1 - armw) * (wide - narrow) * v[:, 0] + armw * sgn * sa * abs(sh[0])
-    v[:, 0] += dx
+    v = physique.sculpt(b, v, armw, *(float(t) for t in os.environ["SCULPT"].split(",")))
 
 
 me = bpy.data.meshes.new("base")

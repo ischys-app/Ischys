@@ -1,8 +1,8 @@
-"""Load the MakeHuman CC0 base mesh + targets into Blender. Throwaway spike code."""
+"""Load the MakeHuman CC0 base mesh and targets. Shared by the art tools."""
 import os
 import numpy as np
 
-MH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mh")
+MH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "muscle-map", "mh")
 
 
 def load_obj(group="body"):

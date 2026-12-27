@@ -1,7 +1,7 @@
-"""Posed MakeHuman (CC0) body as numpy arrays + Blender objects. Throwaway spike code."""
+"""Posed MakeHuman (CC0) body as numpy arrays and Blender objects. Shared by the art tools."""
 import os, json, math
 import numpy as np
-import mhlib
+from . import mhlib
 
 MH = mhlib.MH
 

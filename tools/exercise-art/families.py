@@ -708,36 +708,974 @@ def dip(kind="bars", lean=6.0):
     return fn
 
 
+# ---------------------------------------------------------------- shoulders
+def base(g, posture="stand"):
+    """A starting posture and what it sits on: stand, sit (seat with a back), stool, bent (bowed over), sit-bent."""
+    m = measures(g); k = m.k
+    if posture == "stand":
+        return stand(g), []
+    if posture == "bent":
+        return stand(g, 66, 0.8 * k, 2.4 * k, 0.3 * k, knees=0.25, neck=-30), []
+    if posture == "lean":
+        return stand(g, 28, 0.5 * k, 1.1 * k, 0.3 * k, knees=0.25, neck=-12), []
+    p = sit(g, recline=4 if posture == "sit" else 0)
+    if posture == "sit-bent":
+        p.apply("spine05", rx(62), p.hipc()); p.neck(-25)
+    return p, seat(p, m, "upright" if posture == "sit" else "stool")
+
+
+def column(m, x, y, h=19.0):
+    return [("box", (x, y, m.F + h / 2), (1.1, 1.1, h))]
+
+
+def overhead(implement="barbell", posture="stand", alternate=False, push=False, arnold=False):
+    """Press from the shoulders to overhead."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p, eq = base(g, posture)
+        if push:                           # dip the knees, then drive up
+            dip = math.sin(math.pi * min(1.0, 2 * t)) if t <= 0.5 else 0.0
+            p = stand(g, 6 * dip, 1.5 * k * dip, 0.6 * k * dip, 0.3 * k, neck=0)
+            t = max(0.0, 2 * t - 1)
+        palms = []
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            tt = 0.0 if (alternate and s == ".R") else t
+            if implement == "barbell":
+                tgt = S + np.array([sx * 0.9 * k, lerp(-1.0 * k, 0.1, tt), lerp(0.2 * k, m.arm * 0.97, tt)])
+                W, palm = p.arm(s, tgt, (sx * 0.6, -1, -0.5))
+                palms.append(palm)
+            else:
+                if arnold:
+                    tgt = S + np.array([sx * lerp(-0.7, 0.7, tt) * k, lerp(-1.6 * k, 0.1, tt), lerp(0.1 * k, m.arm * 0.96, tt)])
+                    pole = (sx * lerp(0.2, 1, tt), lerp(-1, 0.1, tt), -0.6)
+                else:
+                    tgt = S + np.array([sx * lerp(1.5, 0.6, tt) * k, 0.0, lerp(0.5 * k, m.arm * 0.96, tt)])
+                    pole = (sx * 1, 0.1, -0.6)
+                W, palm = p.arm(s, tgt, pole)
+                eq += kit.dumbbell(palm, (0, 1, 0) if arnold and tt < 0.3 else (1, 0, 0))
+        close_hands(p, "bar" if implement == "barbell" else "handle")
+        if implement == "barbell":
+            eq += kit.barbell(bar_centre(palms))
+        return p.skin(), eq
+    return fn
+
+
+def raise_(kind="front", implement="dumbbell", posture="stand", alternate=False, top=92.0):
+    """Straight-arm raises. front, lateral, or rear (bowed over, arms go out to the sides)."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p, eq = base(g, posture)
+        palms = []
+        for s, sx in SIDES:
+            tt = 0.0 if (alternate and s == ".R") else t
+            a = math.radians(lerp(5, top, tt))
+            if kind == "front":
+                d = np.array([sx * 0.08, -math.sin(a), -math.cos(a)])
+            elif kind == "lateral":
+                d = np.array([sx * math.sin(a), -0.1, -math.cos(a)])
+            else:
+                d = np.array([sx * math.sin(a), -0.05, -math.cos(a) + 0.0])
+            if implement == "plate":
+                d = np.array([sx * 0.02, -math.sin(a), -math.cos(a)])
+                S = p.J("upperarm01" + s)
+                W, palm = p.arm(s, np.array([sx * 1.1, S[1], S[2]]) + m.arm * 0.95 * unit((0, d[1], d[2])), (sx * 1, 0.3, -0.3))
+            else:
+                W, palm = p.arm_dirs(s, d, d + np.array([0, -0.08, 0.06]))
+            palms.append(palm)
+            if implement == "dumbbell":
+                eq += kit.dumbbell(palm, (1, 0, 0) if kind == "front" else (0, 1, 0))
+        close_hands(p, "handle")
+        if implement == "plate":
+            c = bar_centre(palms)
+            eq += kit.plate(c, (0, math.cos(a), -math.sin(a)), r=1.5)
+        return p.skin(), eq
+    return fn
+
+
+def cable_raise(kind="front"):
+    """One-arm cable raises from a low pulley. front: facing away from it. lateral: seated, cable across the body."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        a = math.radians(lerp(6, 90, t))
+        if kind == "front":
+            p, eq = base(g, "stand")
+            d = np.array([0.08, -math.sin(a), -math.cos(a)])
+            anchor = np.array([0.6, p.hipc()[1] + 6.5, m.F + 0.8])
+            eq += column(m, 0.6, anchor[1] + 0.8)
+        else:
+            p, eq = base(g, "stool")
+            d = np.array([math.sin(a), -0.1, -math.cos(a)])
+            anchor = np.array([-7.0, p.hipc()[1] - 1.6, m.F + 0.8])
+            eq += column(m, -7.8, anchor[1])
+        W, palm = p.arm_dirs(".L", d, d + np.array([0, -0.08, 0.06]))
+        p.arm_dirs(".R", (-0.12, 0.05, -1), (-0.1, -0.3, -1))
+        p.grip(".L", "handle")
+        return p.skin(), eq + kit.cable(anchor, palm)
+    return fn
+
+
+def rear_cable_fly():
+    """Between two high pulleys, cables crossed: straight arms sweep from in front out to the sides."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g, 4, 0, 0, 0.5 * k)
+        eq = []
+        b = math.radians(lerp(-18, 96, t))
+        for s, sx in SIDES:
+            d = np.array([sx * math.sin(b), -math.cos(b), 0.12])
+            W, palm = p.arm_dirs(s, d, d)
+            anchor = np.array([-sx * 7.5, p.hipc()[1] - 2.5, m.F + 18.0])
+            eq += kit.cable(anchor, palm) + column(m, -sx * 8.3, anchor[1])
+        close_hands(p, "handle")
+        return p.skin(), eq
+    return fn
+
+
+def face_pull():
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g, -4, 0.3 * k, 0, 0.4 * k, neck=0)
+        palms = []
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            tgt = lerp(S + np.array([sx * -0.9 * k, -m.arm * 0.93, 0.6 * k]), S + np.array([sx * 1.3 * k, -0.9 * k, 1.1 * k]), t)
+            W, palm = p.arm(s, tgt, (sx * 1, 0.1, 0.25))
+            palms.append(palm)
+        close_hands(p, "handle")
+        anchor = np.array([0, p.hipc()[1] - 9.5, m.F + 17.0])
+        mid = 0.5 * (palms[0] + palms[1]) + np.array([0, -1.2 * (1 - 0.3 * t), 0])
+        eq = [("cyl", anchor, mid, 0.05)] + [("cyl", mid, q, 0.11) for q in palms] + column(m, 0, anchor[1] - 0.8)
+        return p.skin(), eq
+    return fn
+
+
+def pull_apart():
+    def fn(g, t):
+        p = stand(g)
+        b = math.radians(lerp(8, 78, t))
+        palms = []
+        for s, sx in SIDES:
+            d = np.array([sx * math.sin(b), -math.cos(b), 0.02])
+            palms.append(p.arm_dirs(s, d, d)[1])
+        close_hands(p, "handle")
+        return p.skin(), kit.band(palms[0], palms[1])
+    return fn
+
+
+def upright_row():
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g)
+        palms = []
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            tgt = np.array([sx * 0.9 * k, S[1] - 1.2 * k, lerp(S[2] - m.arm * 0.95, S[2] - 0.5 * k, t)])
+            palms.append(p.arm(s, tgt, (sx * 1, 0.15, 0.7))[1])
+        close_hands(p)
+        return p.skin(), kit.barbell(bar_centre(palms))
+    return fn
+
+
+def shrug(implement="barbell"):
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g)
+        palms, eq = [], []
+        for s, sx in SIDES:
+            rest = g.tail("clavicle" + s) - g.head("clavicle" + s)
+            p.aim("clavicle" + s, rest, unit(rest) + np.array([0, 0, 0.42 * t]))
+            if implement == "barbell":
+                S = p.J("upperarm01" + s)
+                palms.append(p.arm(s, (sx * (m.sh[0] + 0.5 * k), S[1] - 1.2 * k, S[2] - m.arm * 0.97), (sx * 0.4, 1, 0))[1])
+            else:
+                W, palm = p.arm_dirs(s, (sx * 0.08, 0.03, -1), (sx * 0.08, -0.05, -1))
+                eq += kit.dumbbell(palm, (0, 1, 0))
+        close_hands(p, "bar" if implement == "barbell" else "handle")
+        if implement == "barbell":
+            eq = kit.barbell(bar_centre(palms))
+        return p.skin(), eq
+    return fn
+
+
+def prone_raise():
+    """Face down on a bench, dumbbells rise from the floor out to the sides."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        top = 5.4
+        p = prone(g, top)
+        p.neck(-12)
+        a = math.radians(lerp(4, 88, t))
+        eq = []
+        for s, sx in SIDES:
+            d = np.array([sx * math.sin(a), -0.05, -math.cos(a)])
+            W, palm = p.arm_dirs(s, d, d)
+            eq += kit.dumbbell(palm, (0, 1, 0))
+        close_hands(p, "handle")
+        h = p.hipc()
+        head = p.point("head")
+        eq += on_floor(m, kit.bench(head[1] + 1.0, h[1] + m.leg * 0.7, top))
+        return p.skin(), eq
+    return fn
+
+
+def head_bench(m, p):
+    """A bench the forehead rests on while bowed over."""
+    q = p.point("head", at="tail")
+    h = q[2] - m.F - 0.6
+    return [("box", (0, q[1] - 1.0, m.F + h / 2), (2.6, 1.4, h))]
+
+
 # ---------------------------------------------------------------- pull
-def pullup(grip=0.9, chin=False):
-    """Hanging from a bar: t = 0 arms long, t = 1 chin over the bar."""
+def pullup(grip=0.9, rise=1.0, one_arm=False, assist=False):
+    """Hanging from a bar: t = 0 arms long, t = 1 chin over the bar (rise < 1 stops short)."""
     def fn(g, t):
         m = measures(g); k = m.k
         p = Pose(g)
         S0 = m.sh
         hb = S0[2] + m.arm * 0.97 + 0.8
-        rise = (m.arm * 0.97 - 0.75 * k) * t
-        p.all(rx(-9 * t), p.hipc())
-        p.move((0, 0, rise))
+        up = (m.arm * 0.97 - 0.75 * k) * t * rise
+        p.all(rx(-9 * t * rise), p.hipc())
+        p.move((0, 0, up))
+        eq = kit.pullup_bar((0, S0[1] - 0.1, hb))
         for s, sx in SIDES:
+            if assist and s == ".L":
+                A = p.leg_dirs(s, unit((0.05, -0.8, -0.6)), unit((0, 0.75, -0.65)))
+                knee = p.J("lowerleg01.L")
+                eq += kit.band((0.4, S0[1] - 0.1, hb), knee + np.array([0, -0.3, -0.4]))
+                continue
             a = p.point("lowerleg02" + s, at="tail") + np.array([-sx * 0.35, 2.6, 1.3]) * k
             p.leg(s, a, (sx * 0.2, -1, 0), flat=False)
         for s, sx in SIDES:
-            p.arm(s, (sx * (m.sh[0] + grip * k), S0[1] - 0.1, hb - 0.8), (sx * 1.0, 0.35, -0.6))
+            if one_arm and s == ".R":
+                W, palm = p.arm(s, (-0.5 * k, S0[1] - 0.3, hb - 2.9 * k), (-1.0, 0.35, -0.6))
+                eq += [("cyl", (-0.5 * k, S0[1] - 0.1, hb), palm + np.array([0, 0, -0.6]), 0.1)]
+                continue
+            x = sx * (m.sh[0] + grip * k) if not one_arm else 0.5 * k
+            p.arm(s, (x, S0[1] - 0.1, hb - 0.8), (sx * 1.0, 0.35, -0.6))
         close_hands(p)
-        return p.skin(), kit.pullup_bar((0, S0[1] - 0.1, hb))
+        return p.skin(), eq
     return fn
 
 
-# ---------------------------------------------------------------- curl
-def curl(implement="dumbbell"):
+def pulldown(kind="wide"):
+    """wide: seated, bar to the collarbone. one: seated, one handle. straight: standing, straight arms sweep the bar down."""
     def fn(g, t):
-        p = Pose(g)
-        phi = math.radians(lerp(6, 138, t))
-        eq = []
+        m = measures(g); k = m.k
+        palms = []
+        if kind == "straight":
+            p = stand(g, 24, 0.4 * k, 0.9 * k, 0.3 * k, neck=-10)
+            a = math.radians(lerp(118, 24, t))
+            for s, sx in SIDES:
+                d = np.array([sx * 0.14, -math.sin(a), -math.cos(a)])
+                palms.append(p.arm_dirs(s, d, d + np.array([0, 0.05, -0.06]))[1])
+            close_hands(p)
+            c = bar_centre(palms)
+            anchor = np.array([0, p.hipc()[1] - 8.5, m.F + 19.5])
+            eq = [("cyl", c - np.array([3.2, 0, 0]), c + np.array([3.2, 0, 0]), 0.13), ("cyl", anchor, c, 0.05)] + column(m, 0, anchor[1] - 0.8, 20.5)
+            return p.skin(), eq
+        p = sit(g, recline=lerp(2, 12, t))
+        h = p.hipc()
+        top = np.array([0, h[1] - 0.4, m.F + 20.5])
+        eq = [("box", (0, h[1] - 0.6 * k, m.F + BENCH / 2), (3.4, 4.4, BENCH)),
+              ("cyl", (-2.0, h[1] - 3.0 * k, m.F + BENCH + 1.9 * k), (2.0, h[1] - 3.0 * k, m.F + BENCH + 1.9 * k), 0.5)]
+        eq += column(m, 0, h[1] + 4.2, 21.0) + [("box", (0, h[1] + 1.9, m.F + 21.0), (0.8, 5.4, 0.7))]
         for s, sx in SIDES:
-            W, palm = p.arm_dirs(s, (sx * 0.1, 0.12, -1), (sx * 0.16, -math.sin(phi), -math.cos(phi)))
-            eq += kit.dumbbell(palm)
+            S = p.J("upperarm01" + s)
+            if kind == "one" and s == ".R":
+                p.arm(s, p.J("lowerleg01.R") + np.array([0, 0.9, 0.7]), (-1, 0.5, 0))
+                continue
+            x = sx * (m.sh[0] + (2.3 if kind == "wide" else 0.5) * k)
+            tgt = np.array([x, S[1] - 0.5 * k, lerp(S[2] + m.arm * 0.95, S[2] + 0.5 * k, t)])
+            palms.append(p.arm(s, tgt, (sx * 1, 0.5, -0.5))[1])
+        close_hands(p)
+        if kind == "wide":
+            c = bar_centre(palms)
+            eq += [("cyl", c - np.array([m.sh[0] + 3.2 * k, 0, 0]), c + np.array([m.sh[0] + 3.2 * k, 0, 0]), 0.13), ("cyl", top, c, 0.05)]
+        else:
+            eq += kit.cable(top + np.array([0.6, 0, 0]), palms[0])
+        return p.skin(), eq
+    return fn
+
+
+def row(kind="barbell", lean=62.0, neutral=False):
+    """Bowed over, pulling to the trunk. barbell, dumbbell, landmine (one end of the bar anchored behind),
+    one-landmine, one-dumbbell (other hand on a bench)."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g, lean, 0.9 * k, 2.4 * k * lean / 62, 0.5 * k, knees=0.3, neck=-0.45 * lean)
+        eq, palms = [], []
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s); H = p.J("upperleg01" + s)
+            one = kind in ("one-landmine", "one-dumbbell")
+            if one and s == ".R":
+                if kind == "one-dumbbell":
+                    tgt = np.array([-(m.sh[0] + 0.6 * k), S[1] - 1.0 * k, S[2] - m.arm * 0.9])
+                    W, palm = p.arm(s, tgt, (-0.4, 1, 0.2))
+                    h = tgt[2] - m.F - 0.5
+                    eq += [("box", (tgt[0], tgt[1] + 1.5, m.F + h / 2), (3.0, 9.0, h))]
+                else:
+                    p.arm(s, p.J("lowerleg01.R") + np.array([-0.2, 0, 0.9]), (-1, 0.6, 0.3))
+                continue
+            low = S + np.array([0, 0, -m.arm * 0.97])
+            high = 0.5 * S + 0.5 * H + np.array([0, -0.2, -1.5 * k])
+            w = {"barbell": m.sh[0] + 0.6 * k, "dumbbell": m.sh[0] + 0.5 * k, "one-dumbbell": m.sh[0] + 0.5 * k}.get(kind, 0.35)
+            tgt = lerp(low, high, t); tgt[0] = sx * w
+            palms.append(p.arm(s, tgt, (sx * 0.5, 0.5, 1))[1])
+            if "dumbbell" in kind:
+                eq += kit.dumbbell(palms[-1], (0, 1, 0) if neutral or one else (1, 0, 0))
+        close_hands(p, "handle" if "dumbbell" in kind else "bar")
+        if kind == "barbell":
+            eq += kit.barbell(bar_centre(palms))
+        elif "landmine" in kind:
+            c = bar_centre(palms) if len(palms) == 2 else palms[0]
+            anchor = np.array([0, g.head("foot.L")[1] + 7.5, m.F + 0.3])
+            tip = c + unit(c - anchor) * 2.4
+            eq += [("cyl", anchor, tip, 0.13)] + kit.plate(c + unit(c - anchor) * 1.5, c - anchor, r=1.9)
+        return p.skin(), eq
+    return fn
+
+
+def chest_row():
+    """Chest on a tilted pad, standing on a plate, pulling a pivoting bar."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = Pose(g)
+        feet = np.array([0, g.head("foot.L")[1], m.F])
+        p.all(rx(48), feet); R = rx(48)
+        p.neck(-28)
+        palms = []
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            tgt = lerp(S + np.array([sx * 0.6 * k, -0.3, -m.arm * 0.95]), S + np.array([sx * 1.1 * k, 0.2, -1.2 * k]), t)
+            palms.append(p.arm(s, tgt, (sx * 0.5, 0.6, 1))[1])
+        close_hands(p)
+        c = bar_centre(palms)
+        eq = pad(p, "spine02", (0, -m.chest - 0.35, 0), (3.2, 0.6, 5.5))
+        eq += [("box", feet + R @ np.array([0, -1.0, -0.3]), (4.5, 3.5, 0.5), R)]
+        pivot = np.array([0, feet[1] + 2.5, m.F + 1.2])
+        eq += [("cyl", pivot, c + unit(c - pivot) * 1.5, 0.14), ("cyl", c - np.array([2.4, 0, 0]), c + np.array([2.4, 0, 0]), 0.13)]
+        eq += kit.plate(c + unit(c - pivot) * 0.9, c - pivot, r=1.7)
+        a = p.point("spine02", (0, -m.chest - 0.7, 0))
+        eq += [("cyl", a, np.array([0, a[1] - 0.5, m.F]), 0.3)]
+        return p.skin(), eq
+    return fn
+
+
+def seated_row():
+    def fn(g, t):
+        m = measures(g); k = m.k
+        top = 2.6
+        p = Pose(g)
+        p.apply("spine05", rx(lerp(10, -6, t)), p.hipc())
+        p.move((0, 0, m.F + top + 0.95 * k - p.hipc()[2]))
+        h = p.hipc()
+        plate_y = h[1] - m.leg * 0.9
+        for s, sx in SIDES:
+            p.leg(s, (sx * 0.9 * k, plate_y, m.F + top + 0.6), (sx * 0.2, 0, 1), flat=False)
+            p.foot(s, (0, -0.35, 1))
+        palms = []
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            tgt = lerp(S + np.array([sx * -0.6 * k, -m.arm * 0.93, -1.6 * k]), S + np.array([sx * -0.3 * k, -1.2 * k, -2.6 * k]), t)
+            palms.append(p.arm(s, tgt, (sx * 1, 0.6, -0.5))[1])
+        close_hands(p, "handle")
+        c = bar_centre(palms)
+        anchor = np.array([0, plate_y - 3.6, c[2] - 0.2])
+        eq = [("box", (0, h[1] - 1.2 * k, m.F + top / 2), (3.2, 5.0, top)),
+              ("box", (0, plate_y - 0.6, m.F + top + 0.9), (4.2, 0.5, 3.2), rx(-18)),
+              ("cyl", anchor, c, 0.05), ("cyl", c - np.array([0.9, 0, 0]), c + np.array([0.9, 0, 0]), 0.13)]
+        eq += column(m, 0, anchor[1] - 0.6, 12.0)
+        return p.skin(), eq
+    return fn
+
+
+def inverted_row():
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = Pose(g)
+        p.all(rx(-90), np.zeros(3))
+        heel = p.point("foot.L"); heel[0] = 0
+        S = p.J("upperarm01.L")
+        bar_z = m.F + 9.5 * k
+        sh = bar_z - 0.5 - lerp(m.arm * 0.95, 1.5 * k, t) - m.F
+        ang = math.degrees(math.asin(min(0.9, (sh - 0.6) / abs(S[1] - heel[1]))))
+        p.all(rx(ang), heel)
+        p.move((0, 0, m.F + 0.75 - heel[2]))
+        for s, _ in SIDES:
+            p.foot(s, (0, -0.4, 1))
+        S = p.J("upperarm01.L")
+        for s, sx in SIDES:
+            p.arm(s, (sx * (m.sh[0] + 1.2 * k), S[1] - 0.2, bar_z - 0.5), (sx * 1, 0.3, -0.6))
+        close_hands(p)
+        eq = [("cyl", (-7.0, S[1] - 0.2, bar_z), (7.0, S[1] - 0.2, bar_z), 0.15)]
+        for sx in (1, -1):
+            eq.append(("box", (sx * 7.0, S[1] - 0.2, m.F + 7.5), (0.5, 0.5, 15.0)))
+        return p.skin(), eq
+    return fn
+
+
+# ---------------------------------------------------------------- arms
+def flex(u, phi_deg, sx=0.0, splay=0.0):
+    """Forearm direction for an upper arm along u, bent phi degrees at the elbow (forward of the arm)."""
+    f = rx(-phi_deg) @ unit(u)
+    return unit(f + np.array([sx * splay, 0, 0]))
+
+
+def curl(implement="dumbbell", posture="stand", alternate=False, hammer=False, drag=False, one=False):
+    """Elbow curls. implement: dumbbell, barbell, ez, cable. posture: stand, stool, incline, lying."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        eq = []
+        u0 = np.array([0.1, 0.12, -1.0])
+        if posture == "stand":
+            p = stand(g)
+        elif posture == "stool":
+            p, eq = base(g, "stool")
+        elif posture == "incline":
+            p = sit(g, recline=38)
+            eq = [("box", (0, p.hipc()[1] - 0.6 * k, m.F + BENCH / 2), (3.4, 4.4, BENCH))] + back_pad(p, m, 7.0)
+            u0 = np.array([0.1, 0.25, -1.0])
+        else:
+            L = Lying(g); p = L.p; eq = L.bench
+            u0 = np.array([0.45, 0.0, -1.0])
+        palms = []
+        for s, sx in SIDES:
+            if one and s == ".R":
+                p.arm_dirs(s, (-0.12, 0.05, -1), (-0.1, -0.2, -1))
+                continue
+            tt = 0.0 if (alternate and s == ".R") else t
+            u = u0 * np.array([sx, 1, 1])
+            if drag:
+                u = u + np.array([0, 0.75 * tt, 0])
+            phi = lerp(6, 112 if drag else 138, tt)
+            W, palm = p.arm_dirs(s, u, flex(u, phi, sx, 0.12 if implement == "dumbbell" else -0.05))
+            palms.append(palm)
+            if implement == "dumbbell":
+                f = flex(u, phi)
+                eq += kit.dumbbell(palm, np.cross((1, 0, 0), f) if hammer else (1, 0, 0))
+        close_hands(p, "handle" if implement == "dumbbell" else "bar")
+        if implement in ("barbell", "ez", "cable"):
+            c = bar_centre(palms) if len(palms) == 2 else palms[0]
+            if implement == "barbell":
+                eq += kit.barbell(c, plates=1.6, half=7.2, px=5.4)
+            elif implement == "ez":
+                eq += kit.ez_bar(c)
+            else:
+                anchor = np.array([c[0] if one else 0, p.hipc()[1] - 5.5, m.F + 0.8])
+                eq += kit.cable(anchor, c, "handle" if one else "bar") + column(m, anchor[0], anchor[1] - 0.8, 12.0)
+        return p.skin(), eq
+    return fn
+
+
+def concentration_curl(standing=False):
+    def fn(g, t):
+        m = measures(g); k = m.k
+        if standing:
+            p = stand(g, 58, 0.9 * k, 2.2 * k, 0.9 * k, knees=0.5, neck=-25)
+            u = np.array([0.0, -0.1, -1.0]); eq = []
+            p.arm(".R", p.J("lowerleg01.R") + np.array([-0.2, 0, 0.9]), (-1, 0.6, 0.3))
+        else:
+            p = sit(g, spread=1.0)
+            p.apply("spine05", rx(38), p.hipc()); p.neck(-10)
+            eq = seat(p, m, "stool")
+            u = np.array([-0.35, -0.45, -1.0])
+            p.arm(".R", p.J("lowerleg01.R") + np.array([-0.2, 0.6, 0.8]), (-1, 0.6, 0.3))
+        f = unit(rx(-lerp(8, 125, t)) @ unit(u) + np.array([-0.25 * t, 0, 0]))
+        W, palm = p.arm_dirs(".L", u, f)
+        p.grip(".L", "handle")
+        return p.skin(), eq + kit.dumbbell(palm, (1, 0, 0))
+    return fn
+
+
+def preacher_curl():
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = sit(g)
+        p.apply("spine05", rx(14), p.hipc())
+        eq = seat(p, m, "stool")
+        u = np.array([0.0, -0.85, -0.55])
+        palms = []
+        for s, sx in SIDES:
+            uu = u + np.array([sx * 0.05, 0, 0])
+            palms.append(p.arm_dirs(s, uu, flex(uu, lerp(10, 120, t)))[1])
+        close_hands(p)
+        c = bar_centre(palms)
+        S = p.J("upperarm01.L"); E = p.J("lowerarm01.L")
+        mid = 0.5 * (S + E); mid[0] = 0
+        R = rx(math.degrees(math.atan2(0.55, 0.85)) - 90)
+        eq += [("box", mid + np.array([0, -0.1, -0.75]), (4.6, 0.6, 3.6), rx(-57)),
+               ("box", (0, mid[1] - 0.3, (m.F + mid[2] - 0.8) / 2), (1.0, 1.0, mid[2] - 0.8 - m.F)),
+               ("cyl", c - np.array([2.6, 0, 0]), c + np.array([2.6, 0, 0]), 0.13)]
+        return p.skin(), eq
+    return fn
+
+
+def pushdown(attachment="bar"):
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g, 10, 0.3 * k, 0.4 * k, 0.3 * k, neck=-4)
+        palms = []
+        for s, sx in SIDES:
+            u = np.array([sx * 0.06, 0.0, -1.0])
+            palms.append(p.arm_dirs(s, u, flex(u, lerp(105, 8, t), sx, 0.1 * t if attachment == "rope" else -0.06))[1])
+        close_hands(p, "handle" if attachment == "rope" else "bar")
+        anchor = np.array([0, p.hipc()[1] - 5.2, m.F + 19.5])
+        c = bar_centre(palms)
+        if attachment == "rope":
+            mid = c + unit(anchor - c) * 1.3
+            eq = [("cyl", anchor, mid, 0.05)] + [("cyl", mid, q, 0.11) for q in palms]
+        else:
+            eq = kit.cable(anchor, c, "bar")
+        return p.skin(), eq + column(m, 0, anchor[1] - 0.8, 20.5)
+    return fn
+
+
+def overhead_extension(kind="cable"):
+    """Hands start behind the head and press up. cable: rope from a low pulley behind. sled: bowed forward, rope to a sled."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        lean = 34 if kind == "sled" else 8
+        p = stand(g, lean, 0.4 * k, 0.6 * k, 0.3 * k, knees=0.3, neck=-0.4 * lean)
+        if kind == "sled":
+            a = g.head("foot.R").copy(); a += (0, 3.6 * k, 0.6)
+            p.leg(".R", a, (-0.1, -1, -0.3), flat=False)
+        R = p.R["spine01"]
+        palms = []
+        for s, sx in SIDES:
+            u = R @ np.array([sx * 0.12, -0.12, 1.0])
+            phi = lerp(125, 6, t)
+            f = unit(R @ (rx(phi) @ np.array([sx * 0.02, -0.12, 1.0])))
+            palms.append(p.arm_dirs(s, u, f)[1])
+        close_hands(p, "handle")
+        c = bar_centre(palms)
+        if kind == "sled":
+            sled = np.array([0, g.head("foot.L")[1] + 11.0, m.F + 0.5])
+            eq = [("box", sled, (4.0, 5.0, 1.0)), ("box", sled + np.array([0, 0, 1.6]), (0.5, 0.5, 2.6)), ("cyl", sled + np.array([0, -2.5, 0.3]), c, 0.06)]
+        else:
+            anchor = np.array([0, p.hipc()[1] + 5.0, m.F + 0.8])
+            eq = [("cyl", anchor, c, 0.05)] + [("cyl", c, q, 0.11) for q in palms] + column(m, 0, anchor[1] + 0.8, 12.0)
+        return p.skin(), eq
+    return fn
+
+
+def skull_crusher():
+    def fn(g, t):
+        L = Lying(g); p, m = L.p, L.m
+        palms = []
+        for s, sx in SIDES:
+            u = L.up + 0.12 * L.along + np.array([sx * 0.02, 0, 0])
+            f = unit(lerp(L.up, 0.95 * L.along - 0.25 * L.up, t) + np.array([sx * -0.02, 0, 0]))
+            palms.append(p.arm_dirs(s, u, f)[1])
+        close_hands(p)
+        return p.skin(), kit.ez_bar(bar_centre(palms)) + L.bench
+    return fn
+
+
+def kickback():
+    def fn(g, t):
+        p, eq = base(g, "bent")
+        for s, sx in SIDES:
+            u = np.array([sx * 0.12, 0.95, 0.12])
+            f = unit(lerp(np.array([sx * 0.05, 0.1, -1.0]), u, t))
+            W, palm = p.arm_dirs(s, u, f)
+            eq += kit.dumbbell(palm, (1, 0, 0))
         close_hands(p, "handle")
         return p.skin(), eq
+    return fn
+
+
+# ---------------------------------------------------------------- fly
+def lying_fly(implement="dumbbell", incline=0.0, one=False):
+    """On a bench, slightly bent arms open out to the sides and close over the chest."""
+    def fn(g, t):
+        L = Lying(g, incline); p, m = L.p, L.m; k = m.k
+        eq = list(L.bench)
+        a = math.radians(lerp(8, 82, t))
+        for s, sx in SIDES:
+            S = L.shoulder(s)
+            if one and s == ".R":
+                p.arm(s, L.chest + L.up * 0.5 + np.array([-0.4, 0, 0]) - 2.6 * k * L.along, (-1, 0, -0.5))
+                continue
+            d = L.up * math.cos(a) + np.array([sx * math.sin(a), 0, 0])
+            W, palm = p.arm(s, S + d * m.arm * 0.93, -L.up - 0.4 * L.along)
+            if implement == "dumbbell":
+                eq += kit.dumbbell(palm, L.along)
+            else:
+                anchor = np.array([sx * 8.5, S[1], m.F + 0.8])
+                eq += kit.cable(anchor, palm) + column(m, sx * 9.3, S[1], 10.0)
+            p.grip(s, "handle")
+        return p.skin(), eq
+    return fn
+
+
+def cable_fly(kind="high", one=False):
+    """Standing between two pulleys: arms sweep from out wide to together in front. high pulleys pull down, low pull up."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g, 12, 0.3 * k, 0.3 * k, 0.4 * k, neck=-5)
+        a = g.head("foot.R").copy(); a += (0, 2.6 * k, 0.5)
+        p.leg(".R", a, (-0.1, -1, -0.2), flat=False)
+        eq = []
+        b = math.radians(lerp(84, 10, t))
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            if one and s == ".R":
+                p.arm(s, p.J("upperleg01.R") + np.array([-1.0 * k, -0.3, 0.9 * k]), (-1, 0.6, 0))
+                continue
+            if kind == "high":
+                d = np.array([sx * math.sin(b), -math.cos(b) - 0.1, lerp(0.15, -0.75, t)])
+                anchor = np.array([sx * 9.0, S[1] + 0.5, m.F + 19.0])
+            else:
+                d = np.array([sx * math.sin(b), -math.cos(b) - 0.1, lerp(-0.85, 0.25, t)])
+                anchor = np.array([sx * 9.0, S[1] + 0.5, m.F + 0.8])
+            W, palm = p.arm(s, S + unit(d) * m.arm * 0.93, (sx * 0.3, 1, -0.2 if kind == "high" else -0.8))
+            p.grip(s, "handle")
+            eq += kit.cable(anchor, palm) + column(m, sx * 9.8, anchor[1], 20.0)
+        return p.skin(), eq
+    return fn
+
+
+def pec_deck(reverse=False):
+    """Seated fly machine. reverse: facing the pad, straight arms open backward."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = sit(g)
+        h = p.hipc()
+        eq = [("box", (0, h[1] - 0.6 * k, m.F + BENCH / 2), (3.4, 4.4, BENCH))]
+        if reverse:
+            eq += pad(p, "spine02", (0, -m.chest - 0.35, 0), (3.0, 0.6, 5.0)) + column(m, 0, h[1] - 3.2, 19.0)
+            b = math.radians(lerp(8, 98, t))
+        else:
+            eq += back_pad(p, m, 6.5) + column(m, 0, h[1] + 2.6, 19.0)
+            b = math.radians(lerp(88, 12, t))
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            d = np.array([sx * math.sin(b), -math.cos(b), -0.05])
+            if reverse:
+                W, palm = p.arm_dirs(s, d, d)
+            else:
+                W, palm = p.arm_dirs(s, d, unit(d * 0.25 + np.array([0, 0, 1.0])))
+            top = np.array([sx * 1.5, h[1] + (2.6 if not reverse else -3.2), m.F + 17.0])
+            eq += [("cyl", palm - np.array([0, 0, 0.9]), palm + np.array([0, 0, 0.9]), 0.14), ("cyl", palm + np.array([0, 0, 0.9]), top, 0.12)]
+        close_hands(p, "handle")
+        return p.skin(), eq
+    return fn
+
+
+# ---------------------------------------------------------------- legs
+def leg_machine(kind="extension", one=False):
+    """extension and curl are seated; lying-curl is face down; standing-curl works one leg."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        eq = []
+        if kind in ("extension", "curl"):
+            top = 5.6
+            p = sit(g, top, recline=14)
+            a = lerp(-8, 84, t) if kind == "extension" else lerp(82, -38, t)
+            roll = []
+            for s, sx in SIDES:
+                aa = math.radians(-8 if (one and s == ".R") else a)
+                p.leg_dirs(s, (sx * 0.06, -1, 0.02), (0, -math.sin(aa), -math.cos(aa)))
+                p.foot(s, unit((0, -math.sin(aa) - 0.9 * math.cos(aa), -math.cos(aa) + 0.9 * math.sin(aa))))
+                if not (one and s == ".R"):
+                    q = p.J("foot" + s)
+                    n = np.array([0, -math.cos(aa), math.sin(aa)]) * (1 if kind == "extension" else -1)
+                    roll.append(q + n * 0.75 + np.array([0, 0, 0.3]))
+            c = np.mean(roll, axis=0)
+            eq += [("cyl", c - np.array([1.9, 0, 0]), c + np.array([1.9, 0, 0]), 0.45)]
+            h = p.hipc()
+            eq += [("box", (0, h[1] - 1.6 * k, m.F + top / 2), (3.6, 4.6 * k, top))] + back_pad(p, m, 6.0)
+            if kind == "curl":
+                eq += [("box", (0, h[1] - 2.6 * k, h[2] + 1.0 * k), (3.6, 1.6, 0.6))]
+            for s, sx in SIDES:
+                p.arm(s, p.J("upperleg01" + s) + np.array([sx * 1.6 * k, 0.3, -0.5]), (sx * 1, 1, 0))
+            close_hands(p, "handle")
+        elif kind == "lying-curl":
+            top = 5.2
+            p = prone(g, top)
+            a = math.radians(lerp(6, 112, t))
+            for s, sx in SIDES:
+                p.leg_dirs(s, (sx * 0.04, 1, 0), (0, math.cos(a), math.sin(a)))
+            c = 0.5 * (p.J("foot.L") + p.J("foot.R")) + np.array([0, math.sin(a), -math.cos(a)]) * 0.8
+            h = p.hipc(); head = p.point("head")
+            eq += [("cyl", c - np.array([1.9, 0, 0]), c + np.array([1.9, 0, 0]), 0.45)]
+            eq += on_floor(m, kit.bench(head[1] + 0.8, h[1] + m.thigh * 0.9, top))
+            for s, sx in SIDES:
+                p.arm(s, (sx * 2.0, head[1] + 0.2, m.F + top - 1.2), (sx * 1, 0.2, -0.4))
+            p.neck(-14)
+        else:
+            p = stand(g, 30, 0.2 * k, 1.0 * k, neck=-14)
+            a = math.radians(lerp(6, 104, t))
+            p.leg_dirs(".L", (0.02, -0.28, -1), (0, math.sin(a) - 0.2, -math.cos(a)))
+            h = p.hipc(); S = p.J("upperarm01.L")
+            for s, sx in SIDES:
+                p.arm(s, (sx * 2.2, S[1] - 3.2 * k, S[2] - 1.5 * k), (sx * 1, 0.4, -0.6))
+            close_hands(p, "handle")
+            q = p.J("foot.L") + np.array([0, 0.75, 0.2])
+            R = rx(30)
+            eq += [("cyl", q - np.array([1.2, 0, 0]), q + np.array([1.2, 0, 0]), 0.45),
+                   ("box", h + R @ np.array([0, -1.7 * k, 0.6 * k]), (4.0, 0.7, 5.0), R),
+                   ("box", (0, h[1] - 3.4 * k, m.F + 7.0), (1.2, 1.2, 14.0)),
+                   ("cyl", (-2.2, S[1] - 3.2 * k, S[2] - 1.5 * k), (2.2, S[1] - 3.2 * k, S[2] - 1.5 * k), 0.14)]
+        return p.skin(), eq
+    return fn
+
+
+def calf_raise(kind="plain"):
+    """Heels rise. plain: a hand on a post, feet on a dumbbell handle. band, machine (shoulder pads), smith, seated, donkey."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        th = math.radians(40 * t)
+        rise = 1.25 * k * math.sin(th)
+        toe_dir = (0, -math.cos(th), -math.sin(th))
+        eq = []
+        if kind == "seated":
+            p = sit(g)
+            for s, sx in SIDES:
+                a = p.J("foot" + s) + np.array([0, 0, rise])
+                p.leg(s, a, (sx * 0.2, -0.3, 1), flat=False)
+                p.aim("foot" + s, g.tail("foot" + s) - g.head("foot" + s), unit(np.array(toe_dir) * np.array([1, 1, 1]) + np.array([0, 0, -0.38])))
+                p.arm(s, p.J("lowerleg01" + s) + np.array([0, 0.5, 1.2]), (sx * 1, 0.6, 0.2))
+            kn = 0.5 * (p.J("lowerleg01.L") + p.J("lowerleg01.R"))
+            eq += seat(p, m, "stool") + [("cyl", kn + np.array([-2.4, 0.4, 0.95]), kn + np.array([2.4, 0.4, 0.95]), 0.5),
+                                         ("box", (0, kn[1] - 1.6, m.F + 0.3), (4.4, 2.0, 0.6))]
+            return p.skin(), eq
+        lean = 78 if kind == "donkey" else 0
+        p = stand(g, lean, 0, 2.6 * k * lean / 78, neck=-0.4 * lean)
+        p.move((0, 0, rise))
+        for s, _ in SIDES:
+            p.foot(s, toe_dir)
+        toe_y = g.tail("foot.L")[1]
+        if kind == "plain":
+            p.arm(".R", (-(m.sh[0] + 2.6 * k), toe_y - 0.6, m.sh[2] - 1.2 * k + rise), (-0.3, 0.5, -1))
+            p.arm_dirs(".L", (0.1, 0.05, -1), (0.12, -0.08, -1))
+            eq += [("box", (-(m.sh[0] + 3.0 * k), toe_y - 0.6, m.F + 8.0), (0.6, 0.6, 16.0))] + kit.dumbbell((0, toe_y - 0.2, m.F - 0.45), (1, 0, 0), head=0.5)
+        elif kind == "band":
+            for s, sx in SIDES:
+                W, palm = p.arm(s, p.J("upperarm01" + s) + np.array([sx * 0.8 * k, -0.6 * k, -0.2 * k]), (sx * 0.5, 0.3, -1))
+                eq += kit.band(g.tail("foot" + s) + np.array([0, 0, -0.3]), palm)
+            close_hands(p, "handle")
+        elif kind == "machine":
+            for s, sx in SIDES:
+                S = p.J("upperarm01" + s)
+                p.arm(s, S + np.array([sx * 0.3 * k, -0.9 * k, 0.4 * k]), (sx * 0.6, 0.2, -1))
+                eq += [("box", S + np.array([-sx * 0.5, -0.1, 1.0 * k]), (1.8, 2.6, 0.7))]
+            close_hands(p, "handle")
+            top = p.J("upperarm01.L")[2] + 1.0 * k
+            eq += [("box", (0, toe_y + 3.4, top), (4.6, 5.0, 0.5)), ("box", (0, toe_y + 5.4, m.F + 9.5), (1.2, 1.2, 19.0)),
+                   ("box", (0, toe_y - 0.2, m.F - 0.5), (5.0, 2.4, 1.0))]
+        elif kind == "smith":
+            sp = p.R["spine01"]
+            c = p.point("spine01", (0, 1.0 * k, -0.55 * k), at="tail")
+            for s, sx in SIDES:
+                p.arm(s, c + sp @ np.array([sx * (m.sh[0] + 1.3 * k), -0.25, -0.75 * k]), (sx * 0.25, 0.5, -1))
+            close_hands(p)
+            eq += smith(m, c) + [("box", (0, toe_y - 0.2, m.F - 0.5), (5.0, 2.4, 1.0))]
+        else:
+            S = p.J("upperarm01.L")
+            for s, sx in SIDES:
+                p.arm(s, (sx * 2.2, S[1] - 1.0 * k, S[2] - m.arm * 0.8), (sx * 0.4, 1, 0.2))
+            close_hands(p, "handle")
+            h = p.hipc()
+            eq += [("box", h + np.array([0, 0.9 * k, 1.5 * k]), (3.6, 3.0, 0.7)),
+                   ("box", (0, h[1] + 3.6 * k, (m.F + h[2] + 1.5 * k) / 2), (1.2, 1.2, h[2] + 1.5 * k - m.F)),
+                   ("cyl", (-2.2, S[1] - 1.0 * k, S[2] - m.arm * 0.8 - 0.4), (2.2, S[1] - 1.0 * k, S[2] - m.arm * 0.8 - 0.4), 0.14),
+                   ("box", (0, S[1] - 1.0 * k, (m.F + S[2] - m.arm * 0.8) / 2), (0.8, 0.8, S[2] - m.arm * 0.8 - m.F)),
+                   ("box", (0, toe_y - 0.2, m.F - 0.5), (5.0, 2.4, 1.0))]
+        return p.skin(), eq
+    return fn
+
+
+# ---------------------------------------------------------------- core
+def curl_spine(p, total):
+    for b in ("spine04", "spine03", "spine02", "spine01", "neck01"):
+        R = p.R["root"]
+        p.apply(b, R @ rx(total / 5.0) @ R.T, p.J(b))
+
+
+def floor_legs(p, m, hy, bend=0.78):
+    for s, sx in SIDES:
+        p.leg(s, (sx * 1.2 * m.k, hy - m.thigh * bend, m.F + m.ankle), (sx * 0.2, -0.2, 1))
+
+
+def crunch(kind="floor"):
+    """floor, weighted (plate on the chest), reverse (hips curl up), cable (kneeling), seated-cable."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        eq = []
+        if kind in ("floor", "weighted", "reverse"):
+            p = lie(g, 0.0)
+            hy = p.hipc()[1]
+            if kind == "reverse":
+                a = math.radians(lerp(0, 38, t))
+                for s, sx in SIDES:
+                    p.leg_dirs(s, (sx * 0.03, math.sin(a), math.cos(a)), (0, -math.cos(a) * 0.95, math.sin(a) - 0.1))
+                    p.arm_dirs(s, (sx * 0.4, -1, -0.1), (sx * 0.3, -1, -0.08))
+                return p.skin(), eq
+            floor_legs(p, m, hy)
+            curl_spine(p, -(-46) * t if False else 46 * t)
+            if kind == "floor":
+                hands_behind_head(p, m)
+            else:
+                c = p.point("spine01", (0, -m.chest - 0.5, -1.2 * k), at="tail")
+                for s, sx in SIDES:
+                    p.arm(s, c + np.array([sx * 1.3, 0, 0]), (sx * 1, 0, -0.6))
+                eq += kit.plate(c, p.R["spine01"] @ np.array([0, 1.0, 0]), r=1.5)
+            return p.skin(), eq
+        if kind == "cable":
+            p = Pose(g)
+            for s, sx in SIDES:
+                p.leg_dirs(s, (sx * 0.05, -0.12, -1), (0, 1, -0.05))
+                p.foot(s, (0, 0.6, -0.8))
+            p.move((0, 0, m.F + 0.6 - p.J("lowerleg01.L")[2]))
+            p.apply("spine05", rx(lerp(8, 30, t)), p.hipc())
+            anchor = np.array([0, p.hipc()[1] - 3.5, m.F + 19.0])
+        else:
+            p = sit(g)
+            eq += seat(p, m, "stool")
+            anchor = np.array([0, p.hipc()[1] + 3.5, m.F + 19.0])
+        curl_spine(p, lerp(4, 58, t))
+        palms = []
+        for s, sx in SIDES:
+            palms.append(p.arm(s, p.point("head", (sx * 1.0 * k, -0.6 if kind == "cable" else 0.6, 0.4 * k)), (sx * 1, 0.2, -0.8))[1])
+        close_hands(p, "handle")
+        c = bar_centre(palms)
+        eq += [("cyl", anchor, c, 0.05)] + [("cyl", c, q, 0.11) for q in palms] + column(m, 0, anchor[1] + (-0.8 if kind == "cable" else 0.8), 20.0)
+        return p.skin(), eq
+    return fn
+
+
+def leg_raise(kind="bench"):
+    """Straight legs rise. bench: on the back on a bench. hanging: from a bar."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        if kind == "hanging":
+            p = Pose(g)
+            S0 = m.sh
+            hb = S0[2] + m.arm * 0.97 + 0.8
+            a = math.radians(lerp(2, 90, t))
+            for s, sx in SIDES:
+                p.leg_dirs(s, (sx * 0.04, -math.sin(a), -math.cos(a)), (0, -math.sin(a), -math.cos(a)))
+                p.arm(s, (sx * (m.sh[0] + 0.9 * k), S0[1] - 0.1, hb - 0.8), (sx * 1.0, 0.35, -0.6))
+            close_hands(p)
+            return p.skin(), kit.pullup_bar((0, S0[1] - 0.1, hb))
+        L = Lying(g, feet="none"); p = L.p
+        a = math.radians(lerp(-6, 84, t))
+        for s, sx in SIDES:
+            p.leg_dirs(s, (sx * 0.04, -math.cos(a), math.sin(a)), (0, -math.cos(a), math.sin(a)))
+            p.arm_dirs(s, (sx * 0.35, -1, -0.15), (sx * 0.1, -1, -0.25))
+        return p.skin(), L.bench
+    return fn
+
+
+def flutter_kick():
+    """Face down on a bench, hips at its edge, straight legs kick up and down in turn."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = prone(g, BENCH)
+        for s, sx in SIDES:
+            a = math.radians(lerp(20, -8, t) if s == ".L" else lerp(-8, 20, t))
+            p.leg_dirs(s, (sx * 0.05, math.cos(a), math.sin(a)), (0, math.cos(a), math.sin(a)))
+        h = p.hipc(); head = p.point("head", at="tail")
+        for s, sx in SIDES:
+            p.arm(s, (sx * 1.7, head[1] - 0.6, m.F + BENCH - 0.5), (sx * 1, 0.3, 0.4))
+        p.neck(-14)
+        return p.skin(), on_floor(m, kit.bench(head[1] - 1.2, h[1] + 0.4, BENCH))
+    return fn
+
+
+def dead_bug():
+    def fn(g, t):
+        m = measures(g)
+        p = lie(g, 0.0)
+        a = math.radians(lerp(0, 78, t))
+        p.leg_dirs(".L", unit((0.05, -math.sin(a), math.cos(a))), unit((0, -1, 0.02 + 0.1 * (1 - t))))
+        p.leg_dirs(".R", (-0.05, 0, 1), (0, -1, 0.02))
+        b = math.radians(lerp(0, 80, t))
+        p.arm_dirs(".R", unit((-0.1, math.sin(b), math.cos(b))), unit((-0.08, math.sin(b), math.cos(b))))
+        p.arm_dirs(".L", (0.1, 0, 1), (0.08, 0, 1))
+        return p.skin(), []
+    return fn
+
+
+def plank(climb=False):
+    """Body in one line. plank: on the forearms, still. climb: on the hands, knees drive in turn."""
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = Pose(g)
+        p.all(rx(90), np.zeros(3))
+        toe = p.point("foot.L", at="tail"); toe[0] = 0
+        S = p.J("upperarm01.L")
+        sh = (m.arm * 0.96 + 0.5) if climb else (m.upper + 0.7)
+        ang = math.degrees(math.asin((sh - 0.4) / abs(S[1] - toe[1])))
+        p.all(rx(-ang), toe)
+        p.move((0, 0, m.F + 0.4 - toe[2]))
+        p.neck(-20)
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            if climb:
+                p.arm(s, (sx * (m.sh[0] + 0.6 * k), S[1] - 0.4 * k, m.F + 0.5), (sx * 1, 0.8, 0.25))
+                p.hand(s, (sx * 0.1, -1, -0.12))
+                tuck = (1 - t) if s == ".L" else t
+                if tuck > 0.05:
+                    H = p.J("upperleg01" + s)
+                    rest = p.J("foot" + s)
+                    tgt = lerp(rest, np.array([H[0], H[1] + 0.9 * k, m.F + m.ankle + 0.9]), tuck)
+                    p.leg(s, tgt, (0, -1, -0.5), flat=False)
+            else:
+                p.arm_dirs(s, (sx * 0.05, 0.08, -1), (sx * -0.12, -1, -0.03))
+        return p.skin(), []
+    return fn
+
+
+def russian_twist():
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = Pose(g)
+        p.apply("spine05", rx(-42), p.hipc())
+        p.move((0, 0, m.F + 0.95 * k - p.hipc()[2]))
+        hy = p.hipc()[1]
+        for s, sx in SIDES:
+            p.leg(s, (sx * 0.9 * k, hy - m.thigh * 1.25, m.F + m.ankle), (sx * 0.1, -0.2, 1))
+        R = p.R["spine05"]
+        axis = R @ np.array([0, 0, 1.0])
+        tw = lerp(-42, 42, t)
+        from rig import rot_axis
+        p.apply("spine03", rot_axis(axis, math.radians(tw)), p.J("spine03"))
+        Rt = p.R["spine01"]
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            p.arm(s, 0.5 * (p.J("upperarm01.L") + p.J("upperarm01.R")) + Rt @ np.array([sx * 0.25, -m.arm * 0.85, -0.6 * k]), (sx * 1, 0, -0.5))
+        p.neck(30)
+        return p.skin(), []
+    return fn
+
+
+def side_bend():
+    def fn(g, t):
+        m = measures(g)
+        p = stand(g)
+        p.apply("spine05", ry(lerp(-20, 20, t)), p.hipc())
+        d = p.R["spine01"] @ np.array([0.12, 0.02, -1.0])
+        W, palm = p.arm_dirs(".L", d, d)
+        p.arm(".R", p.J("upperleg01.R") + np.array([-1.0 * m.k, -0.2, 1.1 * m.k]), (-1, 0.5, 0))
+        p.grip(".L", "handle")
+        return p.skin(), kit.dumbbell(palm, (0, 1, 0))
+    return fn
+
+
+def pallof_press():
+    def fn(g, t):
+        m = measures(g); k = m.k
+        p = stand(g, 4, 0.5 * k, 0.3 * k, 0.6 * k, neck=0)
+        palms = []
+        for s, sx in SIDES:
+            S = p.J("upperarm01" + s)
+            tgt = np.array([sx * 0.25, S[1] - lerp(1.5 * k, m.arm * 0.93, t), S[2] - 1.3 * k])
+            palms.append(p.arm(s, tgt, (sx * 1, 0.3, -0.7))[1])
+        close_hands(p, "handle")
+        c = bar_centre(palms)
+        anchor = np.array([-9.0, c[1] + 0.4, c[2]])
+        return p.skin(), kit.cable(anchor, c) + column(m, -9.8, anchor[1], 19.0)
     return fn

@@ -172,6 +172,30 @@ def test_fit_camera_keeps_default_scale_for_a_small_scene():
     assert scale == view.SCALE
 
 
+def test_check_mapping_reports_each_kind_of_gap():
+    import check_mapping
+    cov = [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C"}, {"id": "d", "name": "D"}]
+    mp = {"a": {"recipe": "squat"}, "b": {"recipe": "nope"}, "c": {"recipe": None}}
+    bad = check_mapping.problems(cov, mp, {"squat", "spare"}, "")
+    assert any("recipe not written: nope" in b for b in bad)
+    assert any("not listed in unposed.md: C" in b for b in bad)
+    assert any("not mapped: D" in b for b in bad)
+    assert any("used by no exercise: spare" in b for b in bad)
+    assert check_mapping.problems(cov[:1] + cov[2:3], mp, {"squat"}, "- C: cannot be drawn") == []
+
+
+def test_every_recipe_poses_both_figures_with_finite_geometry():
+    import recipes, rig, view
+    for fig in ("male", "female"):
+        g = rig.figure(fig)
+        for slug, rc in recipes.ALL.items():
+            for t in rc.ts:
+                v, eq = rc.fn(g, t)
+                assert v.shape == g.rest.shape and np.isfinite(v).all(), (fig, slug, t)
+                assert np.isfinite(view.solid_points(eq)).all(), (fig, slug, t)
+                assert np.abs(v - v.mean(0)).max() < 16, (fig, slug, t)       # nothing flung far from the body
+
+
 if __name__ == "__main__":
     only = sys.argv[1:]
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and (not only or k in only)]

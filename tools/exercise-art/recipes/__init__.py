@@ -20,4 +20,4 @@ def add(slug, fn, yaw, el, scale=None, centre=None, ts=(0.0, 0.5, 1.0), note="")
     ALL[slug] = Recipe(slug, fn, (yaw, el, scale, centre), ts, note)
 
 
-from . import squat, hinge, press, pull, curl  # noqa: E402,F401
+from . import squat, hinge, press, shoulder, pull, curl, fly, legs, core  # noqa: E402,F401

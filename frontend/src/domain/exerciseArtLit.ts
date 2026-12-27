@@ -34,3 +34,17 @@ export function roleOf(region: MuscleRegion, lit: LitRegions): RegionRole {
   if (lit.helper.has(region)) return 'helper';
   return 'idle';
 }
+
+/**
+ * A frame's region paths joined into one path per role. Regions never overlap,
+ * so the joined path fills the same pixels, and a picture costs at most three
+ * paths for its muscles however many it lights: a list of pictures stays cheap.
+ */
+export function pathsByRole(
+  regions: readonly (readonly [MuscleRegion, string])[],
+  lit: LitRegions,
+): Record<RegionRole, string> {
+  const by: Record<RegionRole, string> = { main: '', helper: '', idle: '' };
+  for (const [region, d] of regions) by[roleOf(region, lit)] += d;
+  return by;
+}

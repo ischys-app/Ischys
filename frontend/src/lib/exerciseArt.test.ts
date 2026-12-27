@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { buildExerciseArtSource } from '../../scripts/build-exercise-art.mjs';
 import { FIGURES } from '../data/bodyMap.ts';
 import { MUSCLE_REGIONS } from '../domain/muscleMap.ts';
-import { exerciseArt, exerciseArtMuscles, exerciseArtSlug, exerciseArtSlugs, hasExerciseArt } from './exerciseArt.ts';
+import { exerciseArt, exerciseArtMuscles, exerciseArtSlug, musclesOnCard, exerciseArtSlugs, hasExerciseArt } from './exerciseArt.ts';
 
 const FRONTEND = join(import.meta.dirname, '..', '..');
 const TOOL = join(FRONTEND, '..', 'tools', 'exercise-art');
@@ -107,4 +107,21 @@ test('equipment carries its darker tone: a loaded bar has one, a bodyweight move
     for (const frame of exerciseArt(idOf('bench-press'), f)!.frames) assert.ok(frame.shade.length > 0);
     for (const frame of exerciseArt(idOf('plank'), f)!.frames) assert.equal(frame.shade, '');
   }
+});
+
+test('a workout card lights the exercise\'s own muscles when it carries them, the catalog\'s otherwise', () => {
+  const catalog = JSON.parse(readFileSync(join(FRONTEND, 'assets', 'catalog', 'catalog.json'), 'utf8'));
+  const squat = catalog.exercises.find((e: { name: string }) => e.name === 'Barbell Squat');
+  // edited: the card shows the edit
+  assert.deepEqual(
+    musclesOnCard({ exerciseCatalogId: squat.id, primaryMuscle: 'Glutes', secondaryMuscles: ['Calves'] }),
+    { primary: 'Glutes', secondary: ['Calves'] },
+  );
+  // edited to none: nothing lit, not the catalog's
+  assert.deepEqual(musclesOnCard({ exerciseCatalogId: squat.id, primaryMuscle: null, secondaryMuscles: [] }), {
+    primary: null,
+    secondary: [],
+  });
+  // a card that holds no muscles falls back to the catalog
+  assert.deepEqual(musclesOnCard({ exerciseCatalogId: squat.id }), exerciseArtMuscles(squat.id));
 });

@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 
 import { litRegions } from '../../domain/exerciseArtLit';
 import { useBodyFigure } from '../../lib/bodyFigure';
-import { exerciseArt, exerciseArtMuscles } from '../../lib/exerciseArt';
+import { exerciseArt, musclesOnCard } from '../../lib/exerciseArt';
 import { color, font, themed, withAlpha } from '../../theme/tokens';
 import { textScale } from '../../theme/textScale';
 import { ExerciseArt } from '../ExerciseArt';
@@ -132,11 +132,11 @@ export function ExerciseCard({
   useThemed();
   const figure = useBodyFigure();
   const art = useMemo(() => exerciseArt(exercise.exerciseCatalogId, figure), [exercise.exerciseCatalogId, figure]);
-  // The card holds no muscles, so the picture lights the catalog's.
+  // The exercise's own muscles when the card carries them, so an edit shows here too.
   const lit = useMemo(() => {
-    const own = exerciseArtMuscles(exercise.exerciseCatalogId);
+    const own = musclesOnCard(exercise);
     return litRegions(own.primary, own.secondary);
-  }, [exercise.exerciseCatalogId]);
+  }, [exercise.exerciseCatalogId, exercise.primaryMuscle, (exercise.secondaryMuscles ?? []).join('|')]);
   const hasDone = exercise.sets.some((s) => s.done);
   const firstUndone = exercise.sets.findIndex((s) => !s.done);
   let working = 0;

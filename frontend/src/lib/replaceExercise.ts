@@ -12,6 +12,8 @@
 export type ReplaceableExercise = {
   id: string;
   exerciseCatalogId?: string;
+  primaryMuscle?: string | null;
+  secondaryMuscles?: readonly string[];
   name: string;
   initials: string;
   equipment: string;
@@ -54,6 +56,9 @@ export function swapExercise<S>(
   return {
     ...old,
     exerciseCatalogId: chosen.id,
+    // the old movement's muscles go; the picture lights the new one's from the catalog
+    primaryMuscle: undefined,
+    secondaryMuscles: undefined,
     name: chosen.name,
     initials: chosen.initials,
     equipment: chosen.equipment,

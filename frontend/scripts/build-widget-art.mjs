@@ -17,7 +17,8 @@
  *
  * The source stays the generated art, which this script imports, so it can
  * never disagree with what the app draws. Re-run it after
- * `build-exercise-art.mjs`.
+ * `build-exercise-art.mjs`: it records what each still was made from in
+ * `widget-art.manifest.json`, and `npm test` fails while a still is stale.
  *
  * Usage:
  *   node scripts/build-widget-art.mjs [--dry-run] [--frame=<1|2|3>]
@@ -35,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ART_SLUGS } from '../src/data/exerciseArt.generated.ts';
 import { ART_MALE } from '../src/data/exerciseArt.male.generated.ts';
+import { stillFrame, stillSource } from './widget-art-source.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_DIR = path.resolve(SCRIPT_DIR, '..');
@@ -46,6 +48,9 @@ const CATALOG_DIR = path.join(FRONTEND_DIR, 'targets', 'ischys-widget', 'Assets.
 /** Namespaced, so a slug can never collide with another asset name. */
 const GROUP = 'ExerciseArt';
 const GROUP_DIR = path.join(CATALOG_DIR, GROUP);
+
+/** Kept beside the script, not in the catalog: Xcode would bundle it. */
+const MANIFEST = path.join(SCRIPT_DIR, 'widget-art.manifest.json');
 
 /** The card's thumbnail slot is 46pt; the art is inset inside it. */
 const SLOT_PT = 46;
@@ -173,7 +178,7 @@ function main() {
 
     for (const slug of slugs) {
       const art = ART_MALE[slug];
-      const frame = art?.frames[FRAME - 1] ?? art?.frames[0];
+      const frame = stillFrame(art, FRAME);
       if (!frame?.body) throw new Error(`${slug}: no path data for frame ${FRAME}`);
 
       const dir = path.join(GROUP_DIR, `${slug}.imageset`);
@@ -186,6 +191,10 @@ function main() {
         if (writeIfChanged(path.join(dir, `${slug}@${scale}x.png`), png)) changed++;
       }
     }
+
+    // What each still was made from, so the test can tell a stale one.
+    const stills = Object.fromEntries(slugs.map((slug) => [slug, stillSource(ART_MALE[slug], FRAME)]));
+    writeIfChanged(MANIFEST, json({ frame: FRAME, stills }));
 
     // Drop imagesets for slugs the art no longer covers, so a shrunk catalog
     // does not leave orphans shipping in the bundle forever.

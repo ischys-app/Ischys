@@ -10,11 +10,11 @@
  * pull focus mid-workout. A still shows the middle frame, which reads as the
  * exercise better than the start position does.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Animated, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { roleOf, type LitRegions } from '../domain/exerciseArtLit';
+import { pathsByRole, type LitRegions } from '../domain/exerciseArtLit';
 import type { ArtFrame, ExerciseArt as Art } from '../lib/exerciseArt';
 import { color } from '../theme/tokens';
 import { useThemed } from '../theme/ThemeProvider';
@@ -59,22 +59,21 @@ function Frame({
   tight: boolean;
   colors: ArtColors;
 }) {
+  const paths = useMemo(() => pathsByRole(frame.regions, lit), [frame, lit]);
   return (
     <Svg width={size} height={size} viewBox={viewBox}>
       <Path d={frame.body} fill={colors.body} fillRule="evenodd" />
       {frame.equipment ? <Path d={frame.equipment} fill={colors.equipment} fillRule="evenodd" /> : null}
       {frame.shade ? <Path d={frame.shade} fill={colors.equipmentShade} fillRule="evenodd" /> : null}
-      {/* Idle under helper under main, so a lit muscle is never covered. The key
-          carries the role: react-native-svg can keep a stale fill when only a
-          prop changes, so a role change remounts the path. */}
+      {/* Idle under helper under main, so a lit muscle is never covered. One
+          path per role, however many regions it holds: every first-drawn path
+          costs a native event, and a list draws many pictures. The key carries
+          the path: react-native-svg can keep a stale shape when only a prop
+          changes, so a change of lit muscles remounts it. */}
       {ROLES.map((role) =>
-        tight && role === 'idle'
-          ? null
-          : frame.regions.map(([region, d]) =>
-              roleOf(region, lit) === role ? (
-                <Path key={`${region}-${role}`} d={d} fill={colors[role]} fillRule="evenodd" />
-              ) : null,
-            ),
+        (tight && role === 'idle') || !paths[role] ? null : (
+          <Path key={`${role}-${paths[role].length}`} d={paths[role]} fill={colors[role]} fillRule="evenodd" />
+        ),
       )}
     </Svg>
   );

@@ -75,3 +75,10 @@ test('a bodyweight exercise replacing a weighted one changes kind', () => {
   };
   assert.equal(swapExercise(legPress, pullUp, { id: 'fresh' }).kind, 'bodyweight');
 });
+
+test('the old movement\'s muscles do not carry over — the picture must not light them', () => {
+  const edited = { ...legPress, primaryMuscle: 'Glutes', secondaryMuscles: ['Calves'] };
+  const next = swapExercise(edited, hackSquat, { id: 'fresh' }) as typeof edited;
+  assert.equal(next.primaryMuscle, undefined);
+  assert.equal(next.secondaryMuscles, undefined);
+});

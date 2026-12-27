@@ -104,3 +104,19 @@ export function exerciseArtMuscles(
   const row = exerciseId ? ART_MUSCLES_BY_EXERCISE_ID[exerciseId] : undefined;
   return row ? { primary: row[0], secondary: row[1] } : { primary: null, secondary: [] };
 }
+
+/**
+ * The muscles a workout card's picture lights: the exercise's own when the card
+ * carries them (so an edited exercise shows its edit mid-workout, and one edited
+ * to no muscles lights nothing), the catalog's when it does not.
+ */
+export function musclesOnCard(exercise: {
+  exerciseCatalogId?: string;
+  primaryMuscle?: string | null;
+  secondaryMuscles?: readonly string[];
+}): { primary: string | null; secondary: readonly string[] } {
+  if (exercise.primaryMuscle === undefined && exercise.secondaryMuscles === undefined) {
+    return exerciseArtMuscles(exercise.exerciseCatalogId);
+  }
+  return { primary: exercise.primaryMuscle ?? null, secondary: exercise.secondaryMuscles ?? [] };
+}

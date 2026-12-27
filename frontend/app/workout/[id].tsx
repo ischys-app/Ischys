@@ -189,6 +189,8 @@ function mapExercise(
   return {
     id: we.id, // local id = workout_exercise id
     exerciseCatalogId: we.exercise.id,
+    primaryMuscle: we.exercise.primary_muscle?.englishName ?? null,
+    secondaryMuscles: (we.exercise.secondary_muscles ?? []).map((m) => m.englishName),
     name: we.exercise.name,
     initials: we.exercise.initials,
     equipment: we.exercise.equipment,

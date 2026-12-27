@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { litRegions, roleOf } from './exerciseArtLit.ts';
+import { litRegions, pathsByRole, roleOf } from './exerciseArtLit.ts';
 import { MUSCLE_REGIONS } from './muscleMap.ts';
 
 test('primary lights main, secondary lights helper', () => {
@@ -34,4 +34,24 @@ test('unknown muscle name is ignored', () => {
   const lit = litRegions('Nonsense', ['Also']);
   assert.equal(lit.main.size, 0);
   assert.equal(lit.helper.size, 0);
+});
+
+test('a frame draws one path per role, however many regions it lights', () => {
+  const regions: [string, string][] = [
+    ['Chest', 'M1 1l2 0z'],
+    ['Triceps', 'M3 3l2 0z'],
+    ['Front Delts', 'M5 5l2 0z'],
+    ['Quads', 'M7 7l2 0z'],
+  ];
+  const by = pathsByRole(regions as never, litRegions('Chest', ['Triceps', 'Front Delts']));
+  assert.equal(by.main, 'M1 1l2 0z');
+  assert.equal(by.helper, 'M3 3l2 0zM5 5l2 0z');
+  assert.equal(by.idle, 'M7 7l2 0z');
+});
+
+test('a role with no region has an empty path', () => {
+  const by = pathsByRole([['Quads', 'M7 7l2 0z']] as never, litRegions(null, []));
+  assert.equal(by.main, '');
+  assert.equal(by.helper, '');
+  assert.equal(by.idle, 'M7 7l2 0z');
 });

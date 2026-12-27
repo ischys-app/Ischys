@@ -1029,5 +1029,10 @@
   "warmup.insert_one": "Añadir {count} calentamiento",
   "warmup.insert_other": "Añadir {count} calentamientos",
   "measurements.log": "Anotar",
-  "import.check4": "Valoraciones de esfuerzo (RPE), cuando el archivo las incluye"
+  "import.check4": "Valoraciones de esfuerzo (RPE), cuando el archivo las incluye",
+  "muscleMap.figure": "Figura",
+  "muscleMap.figureHelp": "Elige el cuerpo sobre el que se dibuja el mapa. Tus números no cambian.",
+  "muscleMap.figureMale": "Masculino",
+  "muscleMap.figureFemale": "Femenino",
+  "muscleMap.changeFigure": "Cambiar figura"
 }

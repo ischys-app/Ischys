@@ -1952,6 +1952,26 @@ export const strings: Record<string, StringDef> = {
     en: 'Muscle map',
     note: 'Title of the muscle map screen (body diagram coloured by recent training).',
   },
+  'muscleMap.figure': {
+    en: 'Figure',
+    note: 'Title of the sheet where the user picks which body drawing the muscle map uses. The body drawing, not a number.',
+  },
+  'muscleMap.figureHelp': {
+    en: 'Pick the body the map is drawn on. Your numbers stay the same.',
+    note: 'Help line under the Figure sheet title. "Numbers" are the training set counts shown on the map.',
+  },
+  'muscleMap.figureMale': {
+    en: 'Male',
+    note: 'Label under a drawing of a male body, one of two options for the muscle map figure.',
+  },
+  'muscleMap.figureFemale': {
+    en: 'Female',
+    note: 'Label under a drawing of a female body, one of two options for the muscle map figure.',
+  },
+  'muscleMap.changeFigure': {
+    en: 'Change figure',
+    note: 'Accessibility label of the button that opens the Figure sheet on the muscle map screen.',
+  },
   'muscleMap.days7': {
     en: '7 DAYS',
     note: 'Segmented control option: show the last 7 days. Upper case in English. Max 8 characters; fixed-width segment.',

@@ -22,6 +22,7 @@ function rowToOut(r: {
   unit: string;
   autoStartRestTimer: number;
   keepExerciseNotes: number;
+  bodyFigure: string;
   restTimerAlerts: number;
   hapticFeedback: number;
   effortMode: string;
@@ -33,6 +34,7 @@ function rowToOut(r: {
     appearance: isAppearance(r.appearance) ? r.appearance : 'system',
     auto_start_rest_timer: bool(r.autoStartRestTimer),
     keep_exercise_notes: bool(r.keepExerciseNotes),
+    body_figure: r.bodyFigure === 'female' ? 'female' : 'male',
     rest_timer_alerts: bool(r.restTimerAlerts),
     haptic_feedback: bool(r.hapticFeedback),
   };
@@ -44,6 +46,7 @@ const DEFAULTS: SettingsOut = {
   appearance: 'system',
   auto_start_rest_timer: true,
   keep_exercise_notes: false,
+  body_figure: 'male',
   rest_timer_alerts: true,
   haptic_feedback: true,
 };
@@ -69,6 +72,7 @@ export async function getSettings(from: typeof db = db): Promise<SettingsOut> {
     effort_mode: profile.effort_mode,
     auto_start_rest_timer: profile.auto_start_rest_timer,
     keep_exercise_notes: profile.keep_exercise_notes,
+    body_figure: profile.body_figure,
     appearance: device.appearance,
     rest_timer_alerts: device.rest_timer_alerts,
     haptic_feedback: device.haptic_feedback,
@@ -90,6 +94,7 @@ export async function updateSettings(body: SettingsUpdate): Promise<SettingsOut>
     if (profile.effort_mode !== undefined) patch.effortMode = profile.effort_mode;
     if (profile.auto_start_rest_timer !== undefined) patch.autoStartRestTimer = profile.auto_start_rest_timer ? 1 : 0;
     if (profile.keep_exercise_notes !== undefined) patch.keepExerciseNotes = profile.keep_exercise_notes ? 1 : 0;
+    if (profile.body_figure !== undefined) patch.bodyFigure = profile.body_figure;
     await db.update(schema.settings).set(patch).where(eq(schema.settings.id, SETTINGS_ID));
   }
   return getSettings();

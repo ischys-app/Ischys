@@ -1,0 +1,7 @@
+mh/
+out/*/*.npz
+out/*/*.exr
+out/*/*.png
+out/*/*.svg
+pylib/
+__pycache__/

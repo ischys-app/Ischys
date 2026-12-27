@@ -1144,5 +1144,10 @@
   "common.ok": "ОК",
   "settings.languageFooterIos": "Запросы Apple Health и системные меню следуют языку iPhone.",
   "settings.languageFooterAndroid": "Запросы Health Connect и системные меню следуют языку телефона.",
-  "import.check4": "Оценки усилия (RPE), если они есть в файле"
+  "import.check4": "Оценки усилия (RPE), если они есть в файле",
+  "muscleMap.figure": "Фигура",
+  "muscleMap.figureHelp": "Выберите тело, на котором отображается карта. Ваши данные не изменятся.",
+  "muscleMap.figureMale": "Мужская",
+  "muscleMap.figureFemale": "Женская",
+  "muscleMap.changeFigure": "Изменить фигуру"
 }

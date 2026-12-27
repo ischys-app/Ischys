@@ -85,6 +85,13 @@
       "when": 1790000900000,
       "tag": "0011_add_workout_active_kcal",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1790001000000,
+      "tag": "0012_add_settings_body_figure",
+      "breakpoints": true
     }
   ]
 }

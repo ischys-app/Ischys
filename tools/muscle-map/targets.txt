@@ -1,0 +1,13 @@
+african-female-young
+african-male-young
+asian-female-young
+asian-male-young
+caucasian-female-young
+caucasian-male-young
+universal-female-young-averagemuscle-averageweight
+universal-female-young-maxmuscle-averageweight
+universal-female-young-maxmuscle-maxweight
+universal-male-young-averagemuscle-averageweight
+universal-male-young-maxmuscle-averageweight
+universal-male-young-maxmuscle-maxweight
+universal-male-young-maxmuscle-minweight

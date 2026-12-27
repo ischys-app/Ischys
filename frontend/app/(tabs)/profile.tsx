@@ -291,7 +291,7 @@ export default function Profile() {
               <>
                 <Text style={styles.recordsLabel}>{upperDisplay(t('profile.muscleMap'))}</Text>
                 <Pressable style={styles.muscleCard} onPress={() => router.push('/muscle-map')}>
-                  <BodyMap side="front" work={muscle.work} historyDays={muscle.historyDays} width={92} />
+                  <BodyMap side="front" figure="male" work={muscle.work} historyDays={muscle.historyDays} width={92} />
                   <View style={styles.muscleText}>
                     <Text style={styles.muscleTitle}>{t('profile.last7')}</Text>
                     <Text style={styles.muscleSub}>

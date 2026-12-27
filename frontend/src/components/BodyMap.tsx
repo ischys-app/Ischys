@@ -8,9 +8,9 @@
  */
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Ellipse, Path, Rect } from 'react-native-svg';
+import Svg, { G, Path } from 'react-native-svg';
 
-import { BODY_BACK, BODY_FRONT, BODY_SILHOUETTE, BODY_VIEWBOX, type BodyShape } from '../data/bodyMap';
+import { BODY_ART, BODY_VIEWBOX, type BodyShape, type Figure } from '../data/bodyMap';
 import { isNeglected, tintFor, type MuscleTint } from '../domain/muscleMap';
 import { color, themed } from '../theme/tokens';
 import { useThemed } from '../theme/ThemeProvider';
@@ -23,85 +23,66 @@ const TINT: Record<MuscleTint, string> = themed(() => ({
   high: color.text1,
 }));
 
+/** The art stores one half of the body; this draws the other. */
+const MIRROR = `translate(${BODY_VIEWBOX.width},0) scale(-1,1)`;
+
 type Props = {
   side: 'front' | 'back';
+  /** Which body the muscles are drawn on. */
+  figure: Figure;
   /** Region key -> weighted sets per week, from `aggregateMuscleWork`. */
   work: Map<string, number>;
   /** Days of training history, for the neglect rule. */
   historyDays: number;
   hidden?: Set<string>;
+  /** Region whose shapes get the accent outline, on both halves. */
+  selected?: string | null;
   /** Tapping a region opens its breakdown. Omitted → the diagram is inert. */
   onPressRegion?: (region: string) => void;
   width?: number;
 };
 
-function Shape({
-  shape,
-  fill,
-  stroke,
-  onPress,
-}: {
-  shape: BodyShape;
-  fill: string;
-  stroke?: string;
-  onPress?: () => void;
-}) {
-  useThemed();
-  // `onPress` on an SVG primitive gives a tap target the exact shape of the
-  // muscle, which a wrapping View could not.
-  const common = {
-    fill,
-    stroke,
-    strokeWidth: stroke ? 1 : 0,
-    strokeDasharray: stroke ? '2 2' : undefined,
-    onPress,
-  } as const;
-  if (shape.d) return <Path d={shape.d} {...common} />;
-  if (shape.r) {
-    const [x, y, w, h, rx] = shape.r;
-    return <Rect x={x} y={y} width={w} height={h} rx={rx} {...common} />;
-  }
-  if (shape.e) {
-    const [cx, cy, rx, ry] = shape.e;
-    return <Ellipse cx={cx} cy={cy} rx={rx} ry={ry} {...common} />;
-  }
-  return null;
-}
-
 export const BodyMap = memo(function BodyMap({
   side,
+  figure,
   work,
   historyDays,
   hidden,
+  selected,
   onPressRegion,
   width = 150,
 }: Props) {
   useThemed();
-  const shapes = side === 'front' ? BODY_FRONT : BODY_BACK;
+  const art = BODY_ART[figure][side];
   const height = (width / BODY_VIEWBOX.width) * BODY_VIEWBOX.height;
+
+  // `onPress` on an SVG path gives a tap target the exact shape of the muscle,
+  // which a wrapping View could not.
+  const half = (s: BodyShape, i: number) => {
+    const isHidden = !!hidden?.has(s.m);
+    const sets = work.get(s.m) ?? 0;
+    const isSelected = selected === s.m;
+    const neglected = !isSelected && isNeglected(sets, historyDays, isHidden);
+    return (
+      <Path
+        key={`${s.name}-${i}`}
+        d={s.d}
+        fill={isHidden ? color.surface2 : TINT[tintFor(sets)]}
+        stroke={isSelected ? color.accent : neglected ? color.warning : undefined}
+        strokeWidth={isSelected ? 1.3 : neglected ? 0.8 : 0}
+        strokeDasharray={neglected ? '2 1.6' : undefined}
+        onPress={onPressRegion ? () => onPressRegion(s.m) : undefined}
+      />
+    );
+  };
 
   return (
     <View style={styles.wrap}>
       <Svg width={width} height={height} viewBox={`0 0 ${BODY_VIEWBOX.width} ${BODY_VIEWBOX.height}`}>
-        {/* Head, hands, feet first so muscles draw over them. */}
-        {BODY_SILHOUETTE.map((s, i) => (
-          <Shape key={`body-${i}`} shape={s} fill={color.surface2} />
-        ))}
-        {shapes.map((s, i) => {
-          const region = s.m ?? '';
-          const isHidden = !!hidden?.has(region);
-          const sets = work.get(region) ?? 0;
-          const neglected = isNeglected(sets, historyDays, isHidden);
-          return (
-            <Shape
-              key={`${region}-${i}`}
-              shape={s}
-              fill={isHidden ? color.surface2 : TINT[tintFor(sets)]}
-              stroke={neglected ? color.warning : undefined}
-              onPress={onPressRegion && region ? () => onPressRegion(region) : undefined}
-            />
-          );
-        })}
+        {/* The silhouette first, so muscles draw over it. */}
+        <Path d={art.outline} fill={color.surface2} />
+        <G>{art.shapes.map(half)}</G>
+        <G transform={MIRROR}>{art.shapes.map(half)}</G>
       </Svg>
     </View>
   );

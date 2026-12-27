@@ -107,11 +107,11 @@ export default function MuscleMapScreen() {
 
         <View style={styles.figures}>
           <View style={styles.figure}>
-            <BodyMap side="front" work={work} historyDays={historyDays} onPressRegion={setSelected} width={150} />
+            <BodyMap side="front" figure="male" work={work} historyDays={historyDays} onPressRegion={setSelected} width={150} />
             <Text style={styles.figureLabel}>{t('muscleMap.front')}</Text>
           </View>
           <View style={styles.figure}>
-            <BodyMap side="back" work={work} historyDays={historyDays} onPressRegion={setSelected} width={150} />
+            <BodyMap side="back" figure="male" work={work} historyDays={historyDays} onPressRegion={setSelected} width={150} />
             <Text style={styles.figureLabel}>{t('muscleMap.back')}</Text>
           </View>
         </View>

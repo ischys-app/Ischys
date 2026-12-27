@@ -24,6 +24,15 @@ GRIPS = {
 }
 
 
+# The two figures the app ships: body build and physique pass, as in tools/muscle-map.
+FIGURES = {"male": ("m1", (0.14, 0.08, 0.18)), "female": ("f2", None)}
+
+
+def figure(name):
+    body, sculpt = FIGURES[name]
+    return Rig(body, sculpt)
+
+
 def rx(deg):
     """Rotation about x. Positive leans the top of the body forward (toward -y)."""
     return rot_axis([1, 0, 0], math.radians(deg))

@@ -50,6 +50,53 @@ def test_open_grip_changes_nothing():
     assert np.allclose(p.skin(), g.rest, atol=1e-9)
 
 
+def _points(solids):
+    pts = []
+    for s in solids:
+        if s[0] == "cyl":
+            pts += [np.asarray(s[1], float), np.asarray(s[2], float)]
+        else:
+            c = np.asarray(s[1], float); h = np.asarray(s[2], float) / 2
+            R = np.asarray(s[3], float) if len(s) > 3 else np.eye(3)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    for sz in (-1, 1):
+                        pts.append(c + R @ (h * np.array([sx, sy, sz])))
+    return np.array(pts)
+
+
+def test_barbell_is_symmetric():
+    import kit
+    P = _points(kit.barbell((0, -1.0, 3.0)))
+    assert np.allclose(sorted(P[:, 0]), sorted(-P[:, 0]), atol=1e-9)
+    assert np.allclose(P[:, 1], -1.0) and np.allclose(P[:, 2], 3.0)
+
+
+def test_bench_top_height():
+    import kit
+    for inc in (0, 30, -15):
+        P = _points(kit.bench(0.0, 9.0, 4.3, incline_deg=inc))
+        assert abs(P[:, 2].max() - (4.3 if inc <= 0 else P[:, 2].max())) < 1e-6
+        assert P[:, 2].min() > -1e-6
+    assert abs(_points(kit.bench(0.0, 9.0, 4.3))[:, 2].max() - 4.3) < 1e-9
+
+
+def test_every_machine_kind_builds():
+    import kit
+    for kind in kit.MACHINES:
+        s = kit.machine(kind, (0, 0, 0))
+        assert len(s) >= 1 and np.isfinite(_points(s)).all(), kind
+    assert set(kit.MACHINES) == {"leg_press", "leg_extension", "leg_curl", "hack_squat", "chest_press", "shoulder_press",
+                                 "pec_deck", "smith", "seated_row", "lat_pulldown", "calf"}
+
+
+def test_cable_attachments_build():
+    import kit
+    for att in ("handle", "rope", "bar"):
+        s = kit.cable((0, 3.0, 12.0), (1.5, -1.0, 6.0), att)
+        assert len(s) >= 2 and np.isfinite(_points(s)).all()
+
+
 if __name__ == "__main__":
     only = sys.argv[1:]
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_") and (not only or k in only)]

@@ -50,11 +50,29 @@ def test_open_grip_changes_nothing():
     assert np.allclose(p.skin(), g.rest, atol=1e-9)
 
 
+def test_aim_points_a_bone_along_a_direction():
+    from rig import Rig, Pose, unit
+    g = Rig("m1", None); p = Pose(g)
+    rest = g.tail("foot.L") - g.head("foot.L")
+    ankle = p.J("foot.L").copy()
+    p.aim("foot.L", rest, (0, 0, -1))
+    assert np.allclose(unit(p.R["foot.L"] @ rest), (0, 0, -1), atol=1e-9)
+    assert np.allclose(p.J("foot.L"), ankle, atol=1e-9)
+
+
+def test_ball_solid_is_bounded_by_its_radius():
+    import kit, view
+    P = view.solid_points(kit.ball((1.0, 2.0, 3.0), 2.5))
+    assert np.allclose(np.abs(P - np.array([1.0, 2.0, 3.0])).max(0), 2.5)
+
+
 def _points(solids):
     pts = []
     for s in solids:
         if s[0] == "cyl":
             pts += [np.asarray(s[1], float), np.asarray(s[2], float)]
+        elif s[0] == "ball":
+            pts += [np.asarray(s[1], float)]
         else:
             c = np.asarray(s[1], float); h = np.asarray(s[2], float) / 2
             R = np.asarray(s[3], float) if len(s) > 3 else np.eye(3)

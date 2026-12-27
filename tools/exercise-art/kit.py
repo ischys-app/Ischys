@@ -1,6 +1,6 @@
 """Equipment as simple solids. Recognisable, not detailed.
 
-A solid is ("cyl", p0, p1, radius) or ("box", centre, size) or ("box", centre, size, rot3x3).
+A solid is ("cyl", p0, p1, radius), ("box", centre, size), ("box", centre, size, rot3x3) or ("ball", centre, radius).
 Units are decimetres, z up. `floor` is the height of the ground in the scene.
 """
 import math
@@ -70,18 +70,23 @@ def dumbbell(c, axis=X, head=0.55):
     return out
 
 
-def kettlebell(c, r=0.95):
-    """c is the middle of the handle; the bell hangs below it."""
-    c = _v(c)
-    out = [("cyl", c - 0.55 * X, c + 0.55 * X, 0.12)]
+def kettlebell(c, r=0.95, down=(0, 0, -1)):
+    """c is the middle of the handle; the bell hangs from it along `down`."""
+    c = _v(c); d = unit(down)
+    a = _perp(d)
+    out = [("cyl", c - 0.55 * a, c + 0.55 * a, 0.12)]
     for s in (1, -1):
-        out.append(("cyl", c + s * 0.55 * X, c + s * 0.5 * X - 0.8 * Z, 0.12))
-    out.append(("cyl", c - 0.75 * Z, c - (0.75 + 1.7 * r) * Z, r))
+        out.append(("cyl", c + s * 0.55 * a, c + s * 0.45 * a + 0.7 * d, 0.12))
+    out.append(("ball", c + (0.6 + r) * d, float(r)))
     return out
 
 
 def band(p0, p1):
     return [("cyl", _v(p0), _v(p1), 0.06)]
+
+
+def ball(c, r):
+    return [("ball", _v(c), float(r))]
 
 
 def box(c, size):
@@ -101,10 +106,9 @@ def bench(y0, y1, top, incline_deg=0, width=3.0, floor=0.0, seat=3.2, thick=0.7)
     R = rx(incline_deg)
     out.append(("box", (0, y0 + seat / 2, top - thick / 2), (width, seat, thick)))
     out.append(("box", hinge + R @ np.array([0, L / 2, -thick / 2]), (width, L, thick), R))
-    out.append(("box", (0, y0 + 0.7, (floor + top - thick) / 2), (width * 0.8, 0.5, top - thick - floor)))
-    far = hinge + R @ np.array([0, L * 0.8, -thick])
-    h = max(far[2] - floor, 0.4)
-    out.append(("box", (0, far[1], floor + h / 2), (width * 0.8, 0.5, h)))
+    for a in (hinge + np.array([0, -0.4, -thick]), hinge + R @ np.array([0, L * 0.8, -thick])):
+        h = max(a[2] - floor, 0.4)
+        out.append(("box", (0, a[1], floor + h / 2), (width * 0.8, 0.5, h)))
     return out
 
 

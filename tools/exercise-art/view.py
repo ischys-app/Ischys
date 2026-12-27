@@ -35,6 +35,10 @@ def solid_points(solids):
             for p in (p0, p1):
                 for k in range(8):
                     out.append(p + r * (math.cos(k * math.pi / 4) * n1 + math.sin(k * math.pi / 4) * n2))
+        elif s[0] == "ball":
+            c = np.asarray(s[1], float)
+            for ax in np.eye(3):
+                out += [c + s[2] * ax, c - s[2] * ax]
         else:
             c = np.asarray(s[1], float); h = np.asarray(s[2], float) / 2
             R = np.asarray(s[3], float) if len(s) > 3 else np.eye(3)

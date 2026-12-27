@@ -52,6 +52,9 @@ def add_solid(item):
         bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=r, depth=d.length, location=(p0 + p1) / 2)
         o = bpy.context.object
         o.rotation_mode = "QUATERNION"; o.rotation_quaternion = d.to_track_quat("Z", "Y")
+    elif item[0] == "ball":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=item[2], location=Vector(item[1]))
+        o = bpy.context.object
     else:
         bpy.ops.mesh.primitive_cube_add(size=1, location=Vector(item[1]))
         o = bpy.context.object; o.scale = Vector(item[2])

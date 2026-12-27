@@ -188,6 +188,18 @@ class Pose:
             self.apply(b3, self.R[b3].T, A)
         return A
 
+    def aim(self, bone, rest_vec, target_dir):
+        """Turn a bone (and what hangs from it) about its own head so a vector of its rest pose points along target_dir."""
+        self.apply(bone, rot_between(self.R[bone] @ np.asarray(rest_vec, float), np.asarray(target_dir, float)), self.J(bone))
+
+    def foot(self, side, toe_dir):
+        g = self.g
+        self.aim("foot" + side, g.tail("foot" + side) - g.head("foot" + side), toe_dir)
+
+    def hand(self, side, finger_dir):
+        g = self.g
+        self.aim("wrist" + side, g.tail("wrist" + side) - g.head("wrist" + side), finger_dir)
+
     def neck(self, deg):
         self.apply("neck01", rx(deg), self.J("neck01"))
 

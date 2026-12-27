@@ -17,6 +17,8 @@ The body is the MakeHuman CC0 mesh that `../muscle-map` uses (`../muscle-map/fet
 | `trace.py` | Lookup maps to flat vector paths, `out/<figure>/art.json` |
 | `sheet.py` | Contact sheet for checking movements by eye |
 | `mapping.json` | Catalog exercise id to recipe |
+| `coverage.json` | The exercises that must have a picture |
+| `check_mapping.py` | Fails when a covered exercise has no recipe, or a recipe is unused |
 | `test_rig.py` | Tests |
 
 ## Use
@@ -29,7 +31,10 @@ $P test_rig.py                               # tests
 WORK=/path/with/space sh run.sh              # everything, both figures, full resolution
 WORK=/path/with/space sh run.sh squat        # only some
 $P trace.py --size out/male                  # how big the art is
+$P check_mapping.py                          # every covered exercise has a recipe
 ```
+
+Then, in `frontend/`: `npm run art:exercises` writes the app's data from `out/` and `mapping.json`, and `node scripts/build-widget-art.mjs` redraws the Lock Screen stills from it.
 
 `trace.py` needs `numpy`, `shapely`, `contourpy` (and `sheet.py --png` needs `pymupdf`) importable by Blender's Python, for example installed into `./pylib`.
 

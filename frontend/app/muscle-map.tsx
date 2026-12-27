@@ -313,7 +313,8 @@ const styles = themed(() =>
       borderRadius: 12,
       borderWidth: 1,
       borderColor: color.border,
-      backgroundColor: color.surface2,
+      // Not surface2: that is the silhouette's own colour, and the body would vanish.
+      backgroundColor: color.bg,
     },
     figureOptionOn: { borderColor: color.accent, backgroundColor: accentA(0.12) },
     figureOptionText: { fontFamily: font.titleSemi, fontSize: 13.5, color: color.text1 },

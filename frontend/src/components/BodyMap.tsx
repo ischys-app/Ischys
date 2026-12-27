@@ -65,7 +65,9 @@ export const BodyMap = memo(function BodyMap({
     const neglected = !isSelected && isNeglected(sets, historyDays, isHidden);
     return (
       <Path
-        key={`${s.name}-${i}`}
+        // The outline kind is part of the key: react-native-svg keeps a path's old
+        // dashes when the prop goes away, so a changed outline gets a fresh path.
+        key={`${s.name}-${i}-${isSelected ? 'sel' : neglected ? 'gap' : 'plain'}`}
         d={s.d}
         fill={isHidden ? color.surface2 : TINT[tintFor(sets)]}
         stroke={isSelected ? color.accent : neglected ? color.warning : undefined}

@@ -17,7 +17,9 @@ import { buildWeeklyBars, WEEK_BARS, type WeeklyBars } from '../../src/lib/weekl
 import { DEFAULT_NAME, setProfileName } from '../../src/lib/profileName';
 import { BodyMap } from '../../src/components/BodyMap';
 import { aggregateMuscleWork, isNeglected } from '../../src/domain/muscleMap';
+import type { Figure } from '../../src/data/bodyMap';
 import { muscleWorkEntries } from '../../src/data/muscleMapRepo';
+import { getSettings } from '../../src/data/settingsRepo';
 import { latestMeasurements, type MeasurementRow } from '../../src/data/measurementsRepo';
 import { formatMeasurement, type MetricId } from '../../src/domain/measurements';
 import { recordDisplay } from '../../src/domain/records';
@@ -55,6 +57,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [healthConnected, setHealthConnected] = useState(false);
   const [muscle, setMuscle] = useState<{ work: Map<string, number>; historyDays: number } | null>(null);
+  const [figure, setFigure] = useState<Figure>('male');
   const [measurements, setMeasurements] = useState<Map<MetricId, MeasurementRow>>(new Map());
 
   useEffect(() => {
@@ -95,6 +98,11 @@ export default function Profile() {
       }
 
       let cancelled = false;
+      void getSettings()
+        .then((s) => {
+          if (!cancelled) setFigure(s.body_figure);
+        })
+        .catch(() => {});
       void muscleWorkEntries(7)
         .then((r) => {
           if (cancelled) return;
@@ -291,7 +299,7 @@ export default function Profile() {
               <>
                 <Text style={styles.recordsLabel}>{upperDisplay(t('profile.muscleMap'))}</Text>
                 <Pressable style={styles.muscleCard} onPress={() => router.push('/muscle-map')}>
-                  <BodyMap side="front" figure="male" work={muscle.work} historyDays={muscle.historyDays} width={92} />
+                  <BodyMap side="front" figure={figure} work={muscle.work} historyDays={muscle.historyDays} width={92} />
                   <View style={styles.muscleText}>
                     <Text style={styles.muscleTitle}>{t('profile.last7')}</Text>
                     <Text style={styles.muscleSub}>

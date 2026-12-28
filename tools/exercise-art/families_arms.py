@@ -406,7 +406,7 @@ def _oh_posture(g, posture):
 def overhead_ext(implement="dumbbell", posture="stand", rev=True):
     """Elbows up beside the head, the weight lowered behind it. rev (default): t = 0 arms straight.
     implement: dumbbell (one, in both hands), one-dumbbell, barbell, band (anchored on the floor
-    behind), one-cable (low pulley behind, other hand steadies the elbow)."""
+    behind), rope (both hands, low pulley behind), one-cable (low pulley behind, other hand steadies the elbow)."""
     def fn(g, t):
         if rev:
             t = 1 - t                          # now t = 0 bent, t = 1 straight
@@ -414,7 +414,7 @@ def overhead_ext(implement="dumbbell", posture="stand", rev=True):
         p, eq = _oh_posture(g, posture)
         R = p.R["spine01"]
         one = implement in ("one-dumbbell", "one-cable")
-        w = {"dumbbell": 0.42, "barbell": 0.95, "band": 0.8}.get(implement, 1.5) * k
+        w = {"dumbbell": 0.42, "rope": 0.5, "sled": 0.5, "barbell": 0.95, "band": 0.8}.get(implement, 1.5) * k
         palms = []
         for s, sx in SIDES:
             if one and s == ".R":
@@ -442,6 +442,18 @@ def overhead_ext(implement="dumbbell", posture="stand", rev=True):
             close_hands(p, "handle", X)
             anchor = np.array([0, g.head("foot.L")[1] + 0.9, m.F + 0.1])
             eq += kit.band(anchor, palms[0]) + kit.band(anchor, palms[1]) + [("cyl", c - 1.6 * k * X, c + 1.6 * k * X, 0.07)]
+        elif implement == "rope":
+            close_hands(p, "handle", Z)
+            anchor = np.array([0, p.hipc()[1] + 5.0, m.F + 0.8])
+            mid = c + unit(anchor - c) * 1.3
+            eq += [("cyl", anchor, mid, 0.05)] + [("cyl", mid, q, 0.11) for q in palms] + column(m, 0, anchor[1] + 0.8, 12.0)
+        elif implement == "sled":
+            close_hands(p, "handle", Z)
+            sled = np.array([0, p.hipc()[1] + 9.0, m.F + 0.5])
+            hook = sled + np.array([0, -2.5, 0.3])
+            mid = c + unit(hook - c) * 1.3
+            eq += [("box", sled, (4.0, 5.0, 1.0)), ("box", sled + np.array([0, 0, 1.6]), (0.5, 0.5, 2.6)),
+                   ("cyl", hook, mid, 0.06)] + [("cyl", mid, q, 0.11) for q in palms]
         elif implement == "one-cable":
             grip(p, ".L", "handle", X)
             anchor = np.array([c[0], p.hipc()[1] + 5.0, m.F + 0.8])

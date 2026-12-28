@@ -1236,34 +1236,6 @@ def pushdown(attachment="bar"):
     return fn
 
 
-def overhead_extension(kind="cable"):
-    """Hands start behind the head and press up. cable: rope from a low pulley behind. sled: bowed forward, rope to a sled."""
-    def fn(g, t):
-        m = measures(g); k = m.k
-        lean = 34 if kind == "sled" else 8
-        p = stand(g, lean, 0.4 * k, 0.6 * k, 0.3 * k, knees=0.3, neck=-0.4 * lean)
-        if kind == "sled":
-            a = g.head("foot.R").copy(); a += (0, 3.6 * k, 0.6)
-            p.leg(".R", a, (-0.1, -1, -0.3), flat=False)
-        R = p.R["spine01"]
-        palms = []
-        for s, sx in SIDES:
-            u = R @ np.array([sx * 0.12, -0.12, 1.0])
-            phi = lerp(125, 6, t)
-            f = unit(R @ (rx(phi) @ np.array([sx * 0.02, -0.12, 1.0])))
-            palms.append(p.arm_dirs(s, u, f)[1])
-        close_hands(p, "handle")
-        c = bar_centre(palms)
-        if kind == "sled":
-            sled = np.array([0, g.head("foot.L")[1] + 11.0, m.F + 0.5])
-            eq = [("box", sled, (4.0, 5.0, 1.0)), ("box", sled + np.array([0, 0, 1.6]), (0.5, 0.5, 2.6)), ("cyl", sled + np.array([0, -2.5, 0.3]), c, 0.06)]
-        else:
-            anchor = np.array([0, p.hipc()[1] + 5.0, m.F + 0.8])
-            eq = [("cyl", anchor, c, 0.05)] + [("cyl", c, q, 0.11) for q in palms] + column(m, 0, anchor[1] + 0.8, 12.0)
-        return p.skin(), eq
-    return fn
-
-
 def skull_crusher():
     def fn(g, t):
         L = Lying(g); p, m = L.p, L.m

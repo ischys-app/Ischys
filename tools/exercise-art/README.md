@@ -10,14 +10,15 @@ The body is the MakeHuman CC0 mesh that `../muscle-map` uses (`../muscle-map/fet
 | --- | --- |
 | `rig.py` | Poser: hip hinge, limbs toward a target, planted feet, hand grips |
 | `kit.py` | Equipment as simple solids |
-| `families.py` | Movement families: parametric builders (`squat(...)`, `hinge(...)`, ...) |
-| `recipes/*.py` | One line per movement: a family call and a camera angle |
+| `families.py`, `families_<area>.py` | Movement families: parametric builders (`squat(...)`, `hinge(...)`, ...). The per-area files hold the second round |
+| `recipes/*.py` | One line per movement: a family call and a camera angle (`more_<area>.py`: the second round) |
 | `view.py` | Camera placement; the view is fitted to the movement |
 | `render.py` | Blender: renders each frame as lookup maps |
 | `trace.py` | Lookup maps to flat vector paths, `out/<figure>/art.json` |
 | `sheet.py` | Contact sheet for checking movements by eye |
 | `mapping.json` | Catalog exercise id to recipe |
 | `coverage.json` | The exercises that must have a picture |
+| `unposed.md` | The catalog exercises with no picture, and why (jumps, throws, Olympic lifts, strongman, ...) |
 | `check_mapping.py` | Fails when a covered exercise has no recipe, or a recipe is unused |
 | `test_rig.py` | Tests |
 

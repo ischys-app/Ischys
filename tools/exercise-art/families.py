@@ -873,8 +873,8 @@ def upright_row():
         palms = []
         for s, sx in SIDES:
             S = p.J("upperarm01" + s)
-            tgt = np.array([sx * 0.9 * k, S[1] - 1.2 * k, lerp(S[2] - m.arm * 0.95, S[2] - 0.5 * k, t)])
-            palms.append(p.arm(s, tgt, (sx * 1, 0.15, 0.7))[1])
+            tgt = np.array([sx * 0.9 * k, S[1] - 1.2 * k, lerp(S[2] - m.arm * 0.95, S[2] - 0.9 * k, t)])
+            palms.append(p.arm(s, tgt, (sx * 1, 0.15, 0.2))[1])
         close_hands(p)
         return p.skin(), kit.barbell(bar_centre(palms))
     return fn

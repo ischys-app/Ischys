@@ -27,3 +27,9 @@ def add(slug, fn, yaw, el, scale=None, centre=None, ts=(0.0, 0.5, 1.0), note="")
 
 
 from . import squat, hinge, press, shoulder, pull, curl, fly, legs, core  # noqa: E402,F401
+
+import importlib, os  # noqa: E402
+# The second round, one file per body area. MORE=core,legs limits which are loaded (for quick looks).
+for _m in os.environ.get("MORE", "core,legs,shoulder,chest,back,arms").split(","):
+    if _m:
+        importlib.import_module(f"{__name__}.more_{_m}")

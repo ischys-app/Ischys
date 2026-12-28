@@ -8,6 +8,7 @@
  * src/data/exercisesRepo). This file is presentation only.
  * Design source of truth: design-handoff/.../boards/Merge Duplicates.dc.html (4a).
  */
+import { ExerciseAvatar } from '../src/components/ExerciseAvatar';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -425,9 +426,7 @@ function GroupCard({ group, dimmed, onPress }: { group: MergeGroupView; dimmed?:
       </View>
       {group.members.map((m, i) => (
         <View key={m.id} style={[styles.memberRow, i > 0 && styles.memberDivider]}>
-          <View style={styles.tile}>
-            <Text style={styles.tileText}>{upperDisplay(m.initials)}</Text>
-          </View>
+          <ExerciseAvatar initials={m.initials} exerciseId={m.id} accentInitials size={40} radius={11} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.memberName} numberOfLines={1}>{m.name}</Text>
             <Text style={styles.memberMeta} numberOfLines={1}>{t('mergeDup.memberMeta', { equipment: equipmentLabel(m.equipment, getLang()), sets: m.setCount })}</Text>
@@ -579,15 +578,6 @@ const styles = themed(() =>
     reasonText: { fontFamily: font.monoRegular, fontSize: 9.5, letterSpacing: 1.52 },
     memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     memberDivider: { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: color.hair },
-    tile: {
-      width: 40,
-      height: 40,
-      borderRadius: 11,
-      backgroundColor: color.surface3,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    tileText: { fontFamily: font.monoSemi, fontSize: 13, color: color.accent },
     memberName: { fontFamily: font.titleSemi, fontSize: 14.5, letterSpacing: -0.145, color: color.text1 },
     memberMeta: { fontFamily: font.monoRegular, fontSize: 11, color: color.text3, marginTop: 2 },
 

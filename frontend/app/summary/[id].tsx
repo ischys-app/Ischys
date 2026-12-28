@@ -6,6 +6,8 @@
  *
  * Source of truth: `export/ischys-app/Workout Summary.dc.html`.
  */
+import { mediaUrl } from '../../src/lib/media';
+import { ExerciseAvatar } from '../../src/components/ExerciseAvatar';
 import { t } from '../../src/i18n';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -668,9 +670,14 @@ export default function WorkoutSummary() {
             const anyPr = we.sets.some((s) => s.is_pr);
             return (
               <View key={we.id} style={styles.exerciseRow}>
-                <View style={styles.avatar}>
-                  <Text maxFontSizeMultiplier={textScale.fixed} style={styles.avatarText}>{we.exercise.initials}</Text>
-                </View>
+                <ExerciseAvatar
+                  imageUrl={mediaUrl(we.exercise.image_url)}
+                  initials={we.exercise.initials}
+                  exerciseId={we.exercise.id}
+                  accentInitials
+                  size={36}
+                  radius={9}
+                />
                 <View style={styles.exerciseText}>
                   <Text maxFontSizeMultiplier={textScale.display} style={styles.exerciseName} numberOfLines={1} ellipsizeMode="tail">
                     {we.exercise.name}
@@ -1178,19 +1185,6 @@ const styles = themed(() =>
       borderRadius: 13,
       paddingVertical: 12,
       paddingHorizontal: 14,
-    },
-    avatar: {
-      width: 36,
-      height: 36,
-      borderRadius: 9,
-      backgroundColor: color.surface3,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarText: {
-      fontFamily: font.monoSemi,
-      fontSize: 12,
-      color: color.accent,
     },
     exerciseText: {
       flex: 1,

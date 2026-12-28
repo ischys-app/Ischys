@@ -7,6 +7,7 @@
  * PanResponder + Animated — no gesture-handler / reanimated. The index math
  * is in domain/reorder.ts (tested there).
  */
+import { ExerciseAvatar } from './ExerciseAvatar';
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -30,7 +31,13 @@ const ROW_SLOT = 70; // row height (60) + marginBottom (10)
 const SHIFT_DURATION = 180;
 
 /** What one row shows: an initials avatar, a title and an optional subtitle. */
-export type ReorderRow = { initials: string; title: string; subtitle?: string };
+export type ReorderRow = {
+  initials: string;
+  title: string;
+  subtitle?: string;
+  /** An exercise row: its catalog id, so the picture stands in for the initials. */
+  exerciseId?: string;
+};
 
 /**
  * Screen-reader Move up / Move down on each grip, for people who can't drag.
@@ -201,9 +208,13 @@ export function ReorderList<T extends { id: string }>({
                 { transform: [{ translateY: getTy(item.id) }] },
               ]}
             >
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{r.initials}</Text>
-              </View>
+              {r.exerciseId ? (
+                <ExerciseAvatar initials={r.initials} exerciseId={r.exerciseId} accentInitials size={34} radius={9} />
+              ) : (
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{r.initials}</Text>
+                </View>
+              )}
               <View style={styles.middle}>
                 <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">
                   {r.title}

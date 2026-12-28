@@ -3,7 +3,7 @@ from . import add
 
 add("overhead-press", F.overhead("barbell"), 34, 6)
 add("seated-overhead-press", F.overhead("barbell", "sit"), 40, 6)
-add("push-press", F.overhead("barbell", push=True), 34, 6)
+add("push-press", F.overhead("barbell", push=True), 34, 6, ts=(0.0, 0.25, 1.0))
 add("standing-dumbbell-press", F.overhead("dumbbell"), 30, 6)
 add("alternate-standing-dumbbell-press", F.overhead("dumbbell", alternate=True), 30, 6)
 add("seated-dumbbell-press", F.overhead("dumbbell", "sit"), 38, 6)

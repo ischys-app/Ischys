@@ -1,0 +1,21 @@
+{
+  "images": [
+    {
+      "filename": "crossed-leg-twist-crunch@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "crossed-leg-twist-crunch@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "template-rendering-intent": "template"
+  }
+}

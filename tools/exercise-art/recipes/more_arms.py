@@ -48,6 +48,8 @@ add("seated-one-arm-overhead-dumbbell-extension", G.overhead_ext("one-dumbbell",
 add("overhead-barbell-tricep-extension", G.overhead_ext("barbell"), 118, 6)
 add("incline-barbell-tricep-extension", G.overhead_ext("barbell", "incline"), 66, 8)
 add("band-overhead-tricep-extension", G.overhead_ext("band", rev=False), 118, 6)
+add("overhead-tricep-extension", G.overhead_ext("rope", rev=False), 118, 6)
+add("sled-overhead-tricep-extension", G.overhead_ext("sled", rev=False), 118, 8)
 add("one-arm-cable-overhead-extension", G.overhead_ext("one-cable"), 118, 6)
 add("seated-kickback", G.kickback("sit-bent"), 122, 8)
 add("seated-one-arm-kickback", G.kickback("sit-bent", one=True), 122, 8)

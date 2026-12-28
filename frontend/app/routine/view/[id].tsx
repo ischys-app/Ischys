@@ -7,6 +7,7 @@
  * Start replaces this screen, so Back from the workout lands on Home as it does
  * when starting from the card.
  */
+import { ExerciseAvatar } from '../../../src/components/ExerciseAvatar';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
@@ -32,7 +33,6 @@ import { useWeightUnit } from '../../../src/lib/weightUnit';
 import { color, font, TAP_TARGET, themed } from '../../../src/theme/tokens';
 import { useThemed } from '../../../src/theme/ThemeProvider';
 import { t } from '../../../src/i18n';
-import { upperDisplay } from '../../../src/i18n/upper';
 
 /** Header: 8 above the row, a 34pt row, 12 below. */
 const HEADER_TOP = 8;
@@ -321,9 +321,7 @@ function ExerciseCard({ card, hasLast }: { card: ViewCard; hasLast: boolean }) {
   return (
     <View style={styles.card}>
       <View style={styles.cardHead}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{upperDisplay(card.initials)}</Text>
-        </View>
+        <ExerciseAvatar initials={card.initials} exerciseId={card.exerciseId} accentInitials size={36} radius={9} />
         <View style={styles.cardHeadText}>
           <Text style={styles.exName}>{card.name}</Text>
           <View style={styles.exMetaRow}>
@@ -484,19 +482,6 @@ const styles = themed(() =>
       paddingBottom: 10,
     },
     cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-    avatar: {
-      width: 36,
-      height: 36,
-      borderRadius: 9,
-      backgroundColor: color.surface3,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarText: {
-      fontFamily: font.monoSemi,
-      fontSize: 12,
-      color: color.accent,
-    },
     cardHeadText: { flex: 1, minWidth: 0 },
     exName: {
       fontFamily: font.titleSemi,

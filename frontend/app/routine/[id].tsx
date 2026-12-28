@@ -6,6 +6,8 @@
  *   - 'new' → create flow, starts blank
  *   - otherwise → edit flow, loads the routine by id
  */
+import { mediaUrl } from '../../src/lib/media';
+import { ExerciseAvatar } from '../../src/components/ExerciseAvatar';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -600,9 +602,14 @@ function ExerciseCardBuilder({
     <View style={styles.card}>
       {/* Header row */}
       <View style={styles.cardHeader}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{upperDisplay(ex.initials)}</Text>
-        </View>
+        <ExerciseAvatar
+          imageUrl={mediaUrl(ex.image_url)}
+          initials={ex.initials}
+          exerciseId={ex.id}
+          accentInitials
+          size={36}
+          radius={9}
+        />
         <View style={styles.headerText}>
           <Text style={styles.exName} numberOfLines={1}>
             {ex.name}
@@ -899,19 +906,6 @@ const styles = themed(() =>
       gap: 11,
       paddingHorizontal: 2,
       marginBottom: 12,
-    },
-    avatar: {
-      width: 36,
-      height: 36,
-      borderRadius: 9,
-      backgroundColor: color.surface3,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    avatarText: {
-      fontFamily: font.monoSemi,
-      fontSize: 13,
-      color: color.accent,
     },
     headerText: { flex: 1, minWidth: 0 },
     exName: {

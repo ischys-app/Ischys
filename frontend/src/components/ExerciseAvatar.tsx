@@ -27,6 +27,8 @@ type Props = {
    */
   primaryMuscle?: string | null;
   secondaryMuscles?: readonly string[];
+  /** Accent-coloured initials, as cards outside the library draw them. */
+  accentInitials?: boolean;
   size?: number;
   radius?: number;
   style?: ViewStyle;
@@ -38,6 +40,7 @@ export function ExerciseAvatar({
   exerciseId,
   primaryMuscle,
   secondaryMuscles,
+  accentInitials,
   size = 44,
   radius = 11,
   style,
@@ -93,7 +96,7 @@ export function ExerciseAvatar({
           accessibilityIgnoresInvertColors
         />
       ) : (
-        <Text style={[styles.initials, { fontSize: Math.max(11, size * 0.3) }]}>{upperDisplay(initials)}</Text>
+        <Text maxFontSizeMultiplier={1} style={[styles.initials, accentInitials && styles.initialsAccent, { fontSize: Math.max(11, size * 0.3) }]}>{upperDisplay(initials)}</Text>
       )}
     </View>
   );
@@ -113,5 +116,6 @@ const styles = themed(() =>
       color: color.text2,
       letterSpacing: 0.5,
     },
+    initialsAccent: { color: color.accent, letterSpacing: 0 },
   }),
 );

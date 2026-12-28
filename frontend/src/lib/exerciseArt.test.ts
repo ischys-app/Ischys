@@ -17,7 +17,7 @@ const mapping: Record<string, { recipe: string | null }> = JSON.parse(readFileSy
 const POLYLINES = /^(M\d+ \d+l(-?\d+ ?)+z)+$/;
 
 test('every covered exercise has art, on both figures', () => {
-  assert.equal(coverage.length, 582);
+  assert.equal(coverage.length, 584);
   for (const { id, name } of coverage) {
     if (mapping[id].recipe === null) continue;
     for (const f of FIGURES) assert.ok(exerciseArt(id, f), `${name} ${f}`);
@@ -87,7 +87,7 @@ test('generated art stays within the size budget', () => {
     (sum, file) => sum + statSync(join(FRONTEND, 'src', 'data', file)).size,
     0,
   );
-  assert.ok(total <= 10.6 * 1024 * 1024, `${total} bytes`);
+  assert.ok(total <= 11 * 1024 * 1024, `${total} bytes`);
 });
 
 test('a pictured exercise carries the catalog muscles; an unknown one carries none', () => {

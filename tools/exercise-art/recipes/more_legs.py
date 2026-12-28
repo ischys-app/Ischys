@@ -24,7 +24,6 @@ add("smith-chair-squat", G.squat("smith", lean=4, depth=3.0, fwd=2.2, drop0=0.32
 add("lying-machine-squat", F.hack_squat(depth=3.2, tilt=68), 62, 10)
 
 # lunges and step-ups
-add("dumbbell-lunge", G.lunge("forward", "dumbbells"), 66, 6)
 add("barbell-lunge", G.lunge("forward", "back"), 62, 6)
 add("barbell-deficit-reverse-lunge", G.lunge("deficit", "back"), 62, 6)
 add("barbell-side-lunge", G.side_lunge("back"), 14, 8)

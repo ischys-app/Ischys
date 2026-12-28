@@ -177,7 +177,7 @@ def pullover():
     def fn(g, t):
         L = F.Lying(g); p, m = L.p, L.m
         a = math.radians(lerp(-8, 92, t))
-        b = a + math.radians(38)
+        b = a + math.radians(52)
         palms = []
         for s, sx in SIDES:
             u = math.cos(a) * L.up + math.sin(a) * L.along + np.array([sx * 0.06, 0, 0])
@@ -241,7 +241,9 @@ def prone_incline(g, tilt=52.0):
     feet = np.array([0, g.head("foot.L")[1], m.F])
     R = rx(tilt)
     p.all(R, feet)
-    p.move((0, 0, m.F + 0.25 - p.point("foot.L", at="tail")[2]))
+    for s, _ in SIDES:
+        p.foot(s, (0, -0.7, -0.7))
+    p.move((0, 0, m.F + 0.3 - p.point("foot.L", at="tail")[2]))
     p.neck(-30)
     c = p.point("spine02", (0, -m.chest - 0.35, -0.4 * k))
     eq = [("box", c, (3.0, 0.6, 7.6 * k), R, "base")]
@@ -265,7 +267,7 @@ def incline_row(kind="row"):
         if kind == "shrug":
             for s, _ in SIDES:
                 rest = g.tail("clavicle" + s) - g.head("clavicle" + s)
-                p.aim("clavicle" + s, Rb @ rest, Rb @ (unit(rest) + np.array([0, 0.6 * t, 0.1 * t])))
+                p.aim("clavicle" + s, rest, unit(p.R["clavicle" + s] @ rest) + Rb @ np.array([0, 0.6 * t, 0.1 * t]))
         for s, sx in SIDES:
             S = p.J("upperarm01" + s)
             if kind == "row":

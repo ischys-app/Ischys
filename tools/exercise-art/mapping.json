@@ -1267,7 +1267,8 @@
  },
  "3c2c53d39e54514882c8254b39525a57": {
   "name": "Dumbbell Lunges",
-  "recipe": "dumbbell-lunge"
+  "recipe": "reverse-lunge",
+  "why": "stepping forward and stepping back end in the same position"
  },
  "efa2c742daae55758e6962312cc6b949": {
   "name": "Dumbbell Seated Box Jump",
@@ -2679,8 +2680,8 @@
  },
  "38e79e2f35f75ef4a06235a99fc79366": {
   "name": "Clean Shrug",
-  "recipe": null,
-  "why": "Olympic lift pull"
+  "recipe": "shrug",
+  "why": "the how-to describes a plain barbell shrug from the hang"
  },
  "a4054147d1775e9f8e77eb84e29a3ea2": {
   "name": "Close-Grip Front Lat Pulldown",
@@ -2867,8 +2868,8 @@
  },
  "ea229d2905d7522bad935e319728bd6a": {
   "name": "Snatch Shrug",
-  "recipe": null,
-  "why": "Olympic lift pull"
+  "recipe": "shrug",
+  "why": "the how-to describes a plain barbell shrug from the hang"
  },
  "960c489dea3f5442b941f2e813d28e37": {
   "name": "Standing Dumbbell Upright Row",

@@ -31,7 +31,6 @@ A picture that shows a different movement is worse than none. These catalog exer
 | Circus Bell | strongman implement, cleaned then pressed |
 | Clean | Olympic lift |
 | Clean Pull | Olympic lift |
-| Clean Shrug | Olympic lift pull |
 | Clean and Jerk | Olympic lift (clean, snatch or jerk): too many stages for three frames |
 | Clean and Press | Olympic lift (clean, snatch or jerk): too many stages for three frames |
 | Clean from Blocks | Olympic lift |
@@ -137,7 +136,6 @@ A picture that shows a different movement is worse than none. These catalog exer
 | Snatch | Olympic lift |
 | Snatch Balance | Olympic lift |
 | Snatch Pull | Olympic lift |
-| Snatch Shrug | Olympic lift pull |
 | Snatch from Blocks | Olympic lift |
 | Split Clean | Olympic lift |
 | Split Jerk | Olympic lift |

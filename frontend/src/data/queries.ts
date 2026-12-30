@@ -20,6 +20,7 @@ import {
 } from './map';
 import { muscleTag } from './labels';
 import { getLang } from '../i18n/current';
+import { noteCustomExercise } from '../lib/exerciseArt';
 
 /** Hydrate exercise rows into full ExerciseOut (category + primary/secondary muscles). */
 export async function hydrateExercises(rows: ExerciseRow[]): Promise<Map<string, ExerciseOut>> {
@@ -46,6 +47,7 @@ export async function hydrateExercises(rows: ExerciseRow[]): Promise<Map<string,
   }
 
   for (const ex of rows) {
+    noteCustomExercise(ex);
     const category = ex.categoryId ? catById.get(ex.categoryId) ?? null : null;
     const primary = ex.primaryMuscleId ? muscleById.get(ex.primaryMuscleId) ?? null : null;
     out.set(ex.id, toExerciseOut(ex, category, primary, secondaryByExercise.get(ex.id) ?? []));

@@ -640,7 +640,7 @@
   "recipe": "smith-machine-squat"
  },
  "a46d64e439a853ae9e329b83bc91278b": {
-  "name": "Split Squat with Dumbbells",
+  "name": "Bulgarian Split Squat",
   "recipe": "split-squat"
  },
  "05d84ca08cf15652a2a5d0e544f4ac94": {
@@ -1535,7 +1535,7 @@
   "recipe": "cable-glute-kickback"
  },
  "4b2c877b9875515c9ad402240b7f725f": {
-  "name": "One Leg Barbell Squat",
+  "name": "Barbell Bulgarian Split Squat",
   "recipe": "barbell-bulgarian-split-squat"
  },
  "7b830762d9b656208c4734714df24a01": {
@@ -1725,7 +1725,7 @@
   "recipe": "smith-stiff-legged-deadlift"
  },
  "877a73b4caf15ae589810280c1d139e1": {
-  "name": "Smith Single-Leg Split Squat",
+  "name": "Smith Machine Bulgarian Split Squat",
   "recipe": "smith-bulgarian-split-squat"
  },
  "08e7e704346555d2af7ac7b0e4f24960": {

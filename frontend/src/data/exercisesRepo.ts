@@ -32,6 +32,7 @@ import { filterExercises, sortByName } from './labels';
 import { getLang } from '../i18n/current';
 import { dropSummariesForExercises } from '../lib/summaryCache';
 import { exerciseLabel } from '../i18n/catalogNames';
+import { setCustomExercises } from '../lib/exerciseArt';
 import { completedSessionsFor, hydrateExercises, loadExercise } from './queries';
 import {
   currentValues,
@@ -764,6 +765,24 @@ export async function mergeExercises(
     totalSets: survivorStat?.setCount ?? 0,
     gainedPr,
   };
+}
+
+/**
+ * Tells the picture lookup which custom exercises there are, so one named like
+ * a pictured movement shows that picture from the first screen on. Rows loaded
+ * later (a new or renamed exercise) are noted as they are hydrated.
+ */
+export async function refreshCustomExercisePictures(): Promise<void> {
+  const rows = await db
+    .select({
+      id: schema.exercises.id,
+      name: schema.exercises.name,
+      equipment: schema.exercises.equipment,
+      isCustom: schema.exercises.isCustom,
+    })
+    .from(schema.exercises)
+    .where(eq(schema.exercises.isCustom, 1));
+  setCustomExercises(rows);
 }
 
 /**

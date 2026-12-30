@@ -17,7 +17,7 @@ import {
   useConnection,
   type ProfileConnection,
 } from './client';
-import { dedupeExercisesByName } from '../data/exercisesRepo';
+import { dedupeExercisesByName, refreshCustomExercisePictures } from '../data/exercisesRepo';
 import { ensureOwnerProfile, listProfiles } from '../data/profilesRepo';
 import { OWNER_ID, parseActiveWorkout, resolveLaunchProfile, type ProfileRow } from '../domain/profiles';
 import { DEFAULT_NAME, setActiveProfile } from '../lib/activeProfile';
@@ -74,6 +74,7 @@ export async function prepareConnection(conn: ProfileConnection): Promise<void> 
  */
 export async function tidyCurrentConnection(): Promise<void> {
   await dedupeExercisesByName().catch(() => 0);
+  await refreshCustomExercisePictures().catch(() => undefined);
 }
 
 function readSecure(key: string): string | null {

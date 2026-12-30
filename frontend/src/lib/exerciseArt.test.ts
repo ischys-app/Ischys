@@ -6,7 +6,26 @@ import { test } from 'node:test';
 import { buildExerciseArtSource } from '../../scripts/build-exercise-art.mjs';
 import { FIGURES } from '../data/bodyMap.ts';
 import { MUSCLE_REGIONS } from '../domain/muscleMap.ts';
-import { exerciseArt, exerciseArtMuscles, exerciseArtSlug, musclesOnCard, exerciseArtSlugs, hasExerciseArt } from './exerciseArt.ts';
+import catalog from '../../assets/catalog/catalog.json' with { type: 'json' };
+import {
+  ART_NAME_ALIASES,
+  artExerciseIdForName,
+  exerciseArt,
+  exerciseArtMuscles,
+  exerciseArtSlug,
+  exerciseArtSlugs,
+  hasExerciseArt,
+  musclesOnCard,
+  noteCustomExercise,
+  setCustomExercises,
+} from './exerciseArt.ts';
+
+/** A catalog exercise's id by its English name. */
+function idOf(name: string): string {
+  const row = catalog.exercises.find((e) => e.name === name);
+  assert.ok(row, `no catalog exercise named ${name}`);
+  return row.id;
+}
 
 const FRONTEND = join(import.meta.dirname, '..', '..');
 const TOOL = join(FRONTEND, '..', 'tools', 'exercise-art');
@@ -124,4 +143,52 @@ test('a workout card lights the exercise\'s own muscles when it carries them, th
   });
   // a card that holds no muscles falls back to the catalog
   assert.deepEqual(musclesOnCard({ exerciseCatalogId: squat.id }), exerciseArtMuscles(squat.id));
+});
+
+test('a custom exercise named like a pictured movement gets that picture', () => {
+  const slugFor = (name: string, equipment?: string) => exerciseArtSlug(artExerciseIdForName(name, equipment));
+  // The plain name, whatever the case, punctuation or word order.
+  assert.equal(slugFor('bulgarian split squat'), 'split-squat');
+  assert.equal(slugFor('Squat, Bulgarian Split'), 'split-squat');
+  // "Name (Equipment)", as other apps export it, and plurals.
+  assert.equal(slugFor('Bulgarian Split Squat (Dumbbell)'), 'split-squat');
+  assert.equal(slugFor('Bulgarian Split Squats (Barbell)'), 'barbell-bulgarian-split-squat');
+  // The exercise's own equipment stands in for a word the name leaves out.
+  assert.equal(slugFor('Bulgarian Split Squat', 'barbell'), 'split-squat');
+  assert.equal(slugFor('Hip Thrust', 'barbell'), exerciseArtSlug(idOf('Barbell Hip Thrust')));
+  // Common short names.
+  assert.equal(slugFor('RDL'), exerciseArtSlug(idOf('Romanian Deadlift')));
+  assert.equal(slugFor('BSS'), 'split-squat');
+  // No guess: a different movement, or a catalog movement that has no picture.
+  assert.equal(artExerciseIdForName('Bulgarian Split Jump'), undefined);
+  assert.equal(artExerciseIdForName('Split Jerk'), undefined);
+  assert.equal(artExerciseIdForName(''), undefined);
+});
+
+test('every short name points at a pictured catalog exercise', () => {
+  for (const [alias, name] of Object.entries(ART_NAME_ALIASES)) {
+    assert.ok(hasExerciseArt(idOf(name)), `${alias} -> ${name}`);
+  }
+});
+
+test('custom exercises resolve through the registry, catalog ids are untouched', () => {
+  const squat = idOf('Bulgarian Split Squat');
+  setCustomExercises([
+    { id: 'c1', name: 'Bulgarian Split Squat (Dumbbell)', equipment: 'dumbbell', isCustom: 1 },
+    { id: 'c2', name: 'My secret move', equipment: 'other', isCustom: 1 },
+  ]);
+  assert.equal(exerciseArtSlug('c1'), 'split-squat');
+  assert.deepEqual(exerciseArtMuscles('c1'), exerciseArtMuscles(squat));
+  assert.ok(exerciseArt('c1', 'female'));
+  assert.equal(exerciseArtSlug('c2'), undefined);
+  // A rename is picked up one row at a time, in both directions.
+  noteCustomExercise({ id: 'c2', name: 'RDL', equipment: 'barbell', isCustom: 1 });
+  assert.equal(exerciseArtSlug('c2'), exerciseArtSlug(idOf('Romanian Deadlift')));
+  noteCustomExercise({ id: 'c1', name: 'Something else', equipment: 'dumbbell', isCustom: 1 });
+  assert.equal(exerciseArtSlug('c1'), undefined);
+  // A catalog row is never re-pointed by its name.
+  noteCustomExercise({ id: idOf('Split Jerk'), name: 'RDL', equipment: 'barbell', isCustom: 0 });
+  assert.equal(exerciseArtSlug(idOf('Split Jerk')), undefined);
+  setCustomExercises([]);
+  assert.equal(exerciseArtSlug('c2'), undefined);
 });

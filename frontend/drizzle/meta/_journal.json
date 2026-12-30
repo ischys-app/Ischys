@@ -92,6 +92,13 @@
       "when": 1790001000000,
       "tag": "0012_add_settings_body_figure",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1790001100000,
+      "tag": "0013_rename_bulgarian_split_squats",
+      "breakpoints": true
     }
   ]
 }

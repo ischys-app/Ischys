@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackChevronIcon } from '../src/components/icons';
+import { BackChevronLeftIcon } from '../src/components/icons';
 import { SectionLabel } from '../src/components/SectionLabel';
 import { BAR_OPTIONS, defaultBarSetup, setupUnit, type BarSetup } from '../src/domain/plateMath';
 import { getPlateSetup, setPlateSetup } from '../src/lib/plateSetup';
@@ -71,7 +71,7 @@ export default function PlatesScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
         >
-          <BackChevronIcon color={color.text1} />
+          <BackChevronLeftIcon color={color.text1} />
         </Pressable>
         <Text style={styles.title}>{t('plates.title')}</Text>
         <View style={styles.back} />

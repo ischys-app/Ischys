@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DraggableSheet } from '../src/components/DraggableSheet';
 import { PressableScale } from '../src/components/PressableScale';
-import { BackChevronIcon, ChevronRightIcon } from '../src/components/icons';
+import { BackChevronLeftIcon, ChevronRightIcon } from '../src/components/icons';
 import {
   METRICS,
   deltaBetween,
@@ -110,7 +110,7 @@ export default function MeasurementsScreen() {
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back} accessibilityRole="button">
-          <BackChevronIcon color={color.text1} />
+          <BackChevronLeftIcon color={color.text1} />
         </Pressable>
         <Text style={styles.title}>{t('measurements.title')}</Text>
         <View style={styles.back} />

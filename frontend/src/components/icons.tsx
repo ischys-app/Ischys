@@ -112,6 +112,15 @@ export function BackChevronIcon({ color, strokeWidth = 2.2 }: { color: string; s
   );
 }
 
+/** Back for screens that slide in from the right; `BackChevronIcon` (down) is for ones that rise from the bottom. */
+export function BackChevronLeftIcon({ color, strokeWidth = 2.2 }: { color: string; strokeWidth?: number }) {
+  return (
+    <Svg width={9} height={15} viewBox="0 0 9 15">
+      <Path d="M7 2L2 7.5 7 13" stroke={color} strokeWidth={strokeWidth} {...common} />
+    </Svg>
+  );
+}
+
 export function ReorderIcon({ size = 15, color, strokeWidth = 2.2 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

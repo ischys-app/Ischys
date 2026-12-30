@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BodyMap } from '../src/components/BodyMap';
 import { DraggableSheet } from '../src/components/DraggableSheet';
-import { BackChevronIcon, CloseIcon, FigureIcon } from '../src/components/icons';
+import { BackChevronLeftIcon, CloseIcon, FigureIcon } from '../src/components/icons';
 import { SectionLabel } from '../src/components/SectionLabel';
 import {
   aggregateMuscleWork,
@@ -116,7 +116,7 @@ export default function MuscleMapScreen() {
     <View style={styles.root}>
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back} accessibilityRole="button">
-          <BackChevronIcon color={color.text1} />
+          <BackChevronLeftIcon color={color.text1} />
         </Pressable>
         <Text style={styles.title}>{t('muscleMap.title')}</Text>
         <Pressable

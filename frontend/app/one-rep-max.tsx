@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackChevronIcon } from '../src/components/icons';
+import { BackChevronLeftIcon } from '../src/components/icons';
 import { estimateTier, percentageTable, type EstimateTier } from '../src/domain/oneRepMax';
 import { percentageRounder } from '../src/domain/loadRounding';
 import { defaultBarSetup, type BarSetup } from '../src/domain/plateMath';
@@ -105,7 +105,7 @@ export default function OneRepMaxScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
         >
-          <BackChevronIcon color={color.text1} />
+          <BackChevronLeftIcon color={color.text1} />
         </Pressable>
         <Text style={styles.title}>{t('oneRm.title')}</Text>
         <View style={styles.back} />

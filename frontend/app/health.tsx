@@ -39,7 +39,7 @@ import Svg, { Path } from 'react-native-svg';
 import * as SecureStore from '../src/lib/secureStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackChevronIcon, HeartFilledIcon, ShieldIcon } from '../src/components/icons';
+import { BackChevronLeftIcon, HeartFilledIcon, ShieldIcon } from '../src/components/icons';
 import { fmtAgo, fmtDayMonthOf, parseIso } from '../src/lib/format';
 import {
   availability,
@@ -173,7 +173,7 @@ function HealthOffForProfile({ profile }: { profile: ProfileRow }) {
           accessibilityLabel={t('common.back')}
           accessibilityRole="button"
         >
-          <BackChevronIcon color={color.text2} strokeWidth={2.2} />
+          <BackChevronLeftIcon color={color.text2} strokeWidth={2.2} />
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{copy.name}</Text>
       </View>
@@ -382,7 +382,7 @@ function OwnerHealth() {
           accessibilityLabel={t('common.back')}
           accessibilityRole="button"
         >
-          <BackChevronIcon color={color.text2} strokeWidth={2.2} />
+          <BackChevronLeftIcon color={color.text2} strokeWidth={2.2} />
         </Pressable>
         <Text style={styles.title} numberOfLines={1}>{copy.name}</Text>
       </View>

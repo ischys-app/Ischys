@@ -87,3 +87,36 @@ test('the Bulgarian split squats are renamed in a seeded file, unless the user r
     assert.deepEqual({ ...row(id) }, { name: c.name, initials: c.initials });
   }
 });
+
+test('the history indexes are added to a file with data in it, change none of it, and are used', () => {
+  const last = '0014_add_history_indexes';
+  const db = new DatabaseSync(':memory:');
+  const run = (tag: string) => {
+    for (const stmt of readFileSync(join(DIR, `${tag}.sql`), 'utf8').split('--> statement-breakpoint')) {
+      if (stmt.trim()) db.exec(stmt);
+    }
+  };
+  for (const tag of tags.slice(0, tags.indexOf(last))) run(tag);
+  db.exec(`
+    INSERT INTO exercises (id, name) VALUES ('e1', 'Row');
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
+      INSERT INTO workouts (id, status, started_at) SELECT 'w' || i, 'completed', i FROM n;
+    INSERT INTO workout_exercises (id, workout_id, exercise_id, note) SELECT 'we' || id, id, 'e1', 'n' FROM workouts;
+    INSERT INTO workout_sets (id, workout_exercise_id, weight, reps, done) SELECT 's' || id, id, 82.5, 5, 1 FROM workout_exercises;
+  `);
+  const dump = () =>
+    ['workouts', 'workout_exercises', 'workout_sets'].map((t) => db.prepare(`SELECT rowid, * FROM ${t} ORDER BY rowid`).all());
+  const before = dump();
+  run(last);
+  assert.deepEqual(dump(), before);
+
+  const plan = (sql: string) =>
+    (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[]).map((r) => r.detail).join('\n');
+  assert.match(plan(`SELECT * FROM workout_sets WHERE workout_exercise_id = 'x'`), /USING INDEX workout_sets_workout_exercise_id/);
+  assert.match(plan(`SELECT * FROM workout_exercises WHERE workout_id = 'x'`), /USING INDEX workout_exercises_workout_id/);
+  assert.match(plan(`SELECT * FROM workout_exercises WHERE exercise_id = 'x'`), /USING INDEX workout_exercises_exercise_id/);
+  assert.match(
+    plan(`SELECT * FROM workouts WHERE status = 'completed' ORDER BY started_at DESC, id DESC LIMIT 50`),
+    /USING INDEX workouts_status_started_at/,
+  );
+});

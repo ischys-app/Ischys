@@ -422,6 +422,9 @@ function AppStack() {
         contentStyle: { backgroundColor: color.bg },
       }}
     >
+      {/* The entry gate hands over to Home. As a push, Home slid in from the
+          right at every launch. */}
+      <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
       <Stack.Screen
         name="exercise-library"
         options={{

@@ -113,66 +113,65 @@ export function RoutineMenuSheet({
   };
 
   return (
-    <>
-      <DraggableSheet
-        visible={visible}
-        onClose={onClose}
-        sheetStyle={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) }]}
-      >
-        <View style={styles.grabberWrap}>
-          <View style={styles.grabber} />
-        </View>
+    <DraggableSheet
+      visible={visible}
+      onClose={onClose}
+      sheetStyle={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) }]}
+    >
+      <View style={styles.grabberWrap}>
+        <View style={styles.grabber} />
+      </View>
 
-        <View style={styles.identityStrip}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarInitials}>{initials ?? ''}</Text>
-          </View>
-          <View style={styles.identityCol}>
-            <Text style={styles.identityName} numberOfLines={1} ellipsizeMode="tail">
-              {routineName}
-            </Text>
-            {!!subline && <Text style={styles.identitySub}>{subline}</Text>}
-          </View>
+      <View style={styles.identityStrip}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarInitials}>{initials ?? ''}</Text>
         </View>
+        <View style={styles.identityCol}>
+          <Text style={styles.identityName} numberOfLines={1} ellipsizeMode="tail">
+            {routineName}
+          </Text>
+          {!!subline && <Text style={styles.identitySub}>{subline}</Text>}
+        </View>
+      </View>
 
-        <View style={styles.rows}>
-          {onEdit && (
-            <MenuRow
-              icon={<DumbbellIcon size={20} color={color.text2} strokeWidth={2} />}
-              label={t('routineMenu.edit')}
-              onPress={handleEditTap}
-              showDivider={false}
-            />
-          )}
+      <View style={styles.rows}>
+        {onEdit && (
           <MenuRow
-            icon={<EditIcon size={20} color={color.text2} strokeWidth={2} />}
-            label={t('routineMenu.rename')}
-            onPress={handleRenameTap}
+            icon={<DumbbellIcon size={20} color={color.text2} strokeWidth={2} />}
+            label={t('routineMenu.edit')}
+            onPress={handleEditTap}
             showDivider={false}
           />
-          <MenuRow
-            icon={<CopyIcon size={20} color={color.text2} strokeWidth={2} />}
-            label={t('routineMenu.duplicate')}
-            onPress={handleDuplicateTap}
-            showDivider={false}
-          />
-          <MenuRow
-            icon={<ReorderIcon size={20} color={color.text2} strokeWidth={2} />}
-            label={t('routineMenu.reorder')}
-            onPress={handleReorderTap}
-            showDivider
-          />
-          <MenuRow
-            icon={<TrashIcon size={20} color={color.error} strokeWidth={2} />}
-            label={t('common.delete')}
-            labelColor={color.error}
-            onPress={handleDeleteTap}
-            showDivider={false}
-          />
-        </View>
-      </DraggableSheet>
+        )}
+        <MenuRow
+          icon={<EditIcon size={20} color={color.text2} strokeWidth={2} />}
+          label={t('routineMenu.rename')}
+          onPress={handleRenameTap}
+          showDivider={false}
+        />
+        <MenuRow
+          icon={<CopyIcon size={20} color={color.text2} strokeWidth={2} />}
+          label={t('routineMenu.duplicate')}
+          onPress={handleDuplicateTap}
+          showDivider={false}
+        />
+        <MenuRow
+          icon={<ReorderIcon size={20} color={color.text2} strokeWidth={2} />}
+          label={t('routineMenu.reorder')}
+          onPress={handleReorderTap}
+          showDivider
+        />
+        <MenuRow
+          icon={<TrashIcon size={20} color={color.error} strokeWidth={2} />}
+          label={t('common.delete')}
+          labelColor={color.error}
+          onPress={handleDeleteTap}
+          showDivider={false}
+        />
+      </View>
 
-      {/* Inline rename modal — kept self-contained inside the sheet. */}
+      {/* Inside the sheet, not beside it: iOS won't present a second modal from
+          a screen that is already showing one, so beside it Rename did nothing. */}
       <Modal
         visible={renameOpen}
         transparent
@@ -219,7 +218,7 @@ export function RoutineMenuSheet({
           </Pressable>
         </Pressable>
       </Modal>
-    </>
+    </DraggableSheet>
   );
 }
 

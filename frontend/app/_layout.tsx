@@ -17,8 +17,8 @@ import {
   SpaceGrotesk_700Bold,
 } from '@expo-google-fonts/space-grotesk';
 import { useFonts } from 'expo-font';
-import { router, Stack } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider as NavigationTheme } from 'expo-router';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AboveNavigationBar } from '../src/components/AboveNavigationBar';
@@ -378,7 +378,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AboveNavigationBar>
-          <AppStack />
+          <NavigationBackground>
+            <AppStack />
+          </NavigationBackground>
           {/* One switcher sheet for every way in (#117, P2). */}
           {PROFILES_ENABLED && <ProfileSwitcher />}
           {/* "Finish ‹First›'s workout first" (P6), for a switch refused mid-workout. */}
@@ -388,6 +390,21 @@ export default function RootLayout() {
     </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/**
+ * What shows behind the screens while one slides over another: the rounded
+ * corners of the moving one. The navigator's own default there is near-white,
+ * whatever the appearance.
+ */
+function NavigationBackground({ children }: { children: ReactNode }) {
+  const scheme = useThemed();
+  const bg = color.bg;
+  const theme = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: bg } };
+  }, [scheme, bg]);
+  return <NavigationTheme value={theme}>{children}</NavigationTheme>;
 }
 
 /**

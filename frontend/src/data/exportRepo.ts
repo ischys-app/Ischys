@@ -12,7 +12,7 @@ import * as schema from '../db/schema';
 import type { ImportedSession, ImportResult, SetType } from '../api/types';
 import { countWorkingSets, workoutVolume, type SetLike } from '../domain/stats';
 import { LOCAL_USER_ID, newId, nowMs } from './ids';
-import { backupFavourites, backupWorkouts, readJsonSet, toBackupJson, type JsonSet } from './backupJson';
+import { backupFavourites, backupWorkouts, readJsonSet, restoredVolume, toBackupJson, type JsonSet } from './backupJson';
 import { listFavoriteNames } from './favoritesRepo';
 import { toWorkoutCsv, parseWorkoutCsv, type ExportWorkout } from './workoutCsv';
 import type { Unit } from '../domain/units';
@@ -374,6 +374,7 @@ type JsonWorkout = {
   started_at?: string;
   ended_at?: string | null;
   duration_seconds?: number;
+  total_volume?: number;
   exercises?: JsonExercise[];
 };
 
@@ -515,7 +516,11 @@ async function importJsonBackup(text: string): Promise<ImportResult> {
       }
       await tx
         .update(schema.workouts)
-        .set({ totalVolume: workoutVolume(allSets, 0, countWarmups), totalSets: countWorkingSets(allSets), updatedAt: nowMs() })
+        .set({
+          totalVolume: restoredVolume(w.total_volume, workoutVolume(allSets, 0, countWarmups)),
+          totalSets: countWorkingSets(allSets),
+          updatedAt: nowMs(),
+        })
         .where(eq(schema.workouts.id, wid));
       workoutsCreated++;
       if (rawName) {

@@ -273,6 +273,7 @@ const NOT_A_COUNT: Record<string, string> = {
   "demo.attribution": "name, label or text value, not a count",
   "demo.source": "name, label or text value, not a count",
   "musclePicker.noMatch": "name, label or text value, not a count",
+  "profile.someTrained": "an \"X of Y\" ratio, not a single count",
 
 };
 

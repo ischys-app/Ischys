@@ -159,3 +159,18 @@ export function isNeglected(setsPerWeek: number, historyDays: number, hidden: bo
   if (hidden) return false;
   return setsPerWeek <= 0 && historyDays >= NEGLECT_MIN_HISTORY_DAYS;
 }
+
+/** What a window of `aggregateMuscleWork` says as a whole, for a line of text about it. */
+export type MuscleSummary =
+  | { kind: 'all' }
+  /** Regions left out by someone with a history. */
+  | { kind: 'missed'; regions: string[] }
+  /** Some or all left out, and too short a history to call those neglected. */
+  | { kind: 'some'; trained: number; total: number };
+
+export function summarizeMuscleWork(work: ReadonlyMap<string, number>, historyDays: number): MuscleSummary {
+  const untrained = [...work].filter(([, sets]) => sets <= 0).map(([region]) => region);
+  if (untrained.length === 0) return { kind: 'all' };
+  if (isNeglected(0, historyDays, false)) return { kind: 'missed', regions: untrained };
+  return { kind: 'some', trained: work.size - untrained.length, total: work.size };
+}

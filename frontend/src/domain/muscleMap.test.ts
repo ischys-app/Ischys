@@ -7,6 +7,7 @@ import {
   aggregateMuscleWork,
   isNeglected,
   regionsFor,
+  summarizeMuscleWork,
   tintFor,
   type MuscleRegion,
   type MuscleWorkEntry,
@@ -193,4 +194,25 @@ test('a region with any work at all is not neglected', () => {
 
 test('a hidden region is never flagged as neglected', () => {
   assert.equal(isNeglected(0, 60, true), false);
+});
+
+// Profile read "nothing neglected" as "everything trained", which a history of
+// under two weeks always gave, however empty the week.
+test('a short history is not told that everything was trained', () => {
+  const total = MUSCLE_REGIONS.length;
+  const chest = agg([entry({ primary: 'Chest' })]);
+  assert.deepEqual(summarizeMuscleWork(agg([]), 0), { kind: 'some', trained: 0, total });
+  assert.deepEqual(summarizeMuscleWork(chest, 13), { kind: 'some', trained: 1, total });
+});
+
+test('with two weeks of history, what was left out is listed', () => {
+  assert.deepEqual(summarizeMuscleWork(agg([entry({ primary: 'Chest' })]), 14), {
+    kind: 'missed',
+    regions: MUSCLE_REGIONS.filter((r) => r !== 'Chest'),
+  });
+});
+
+test('every region trained is all of them, on a short history too', () => {
+  const work = agg(MUSCLE_REGIONS.map((primary) => entry({ primary })));
+  for (const historyDays of [3, 60]) assert.deepEqual(summarizeMuscleWork(work, historyDays), { kind: 'all' });
 });

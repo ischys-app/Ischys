@@ -441,6 +441,10 @@ export const strings: Record<string, StringDef> = {
     en: 'Everything has had work',
     note: 'Subline of the muscle map card on Profile when every muscle group was trained in the last 7 days. One line.',
   },
+  'profile.someTrained': {
+    en: '{n} of {total} muscle groups trained',
+    note: 'Subline of the muscle map card on Profile for someone with under two weeks of history; {n} and {total} are numbers, e.g. 5 of 19. One line.',
+  },
   'profile.notTrained': {
     en: '{count} not trained · {names}',
     note: 'Subline of the muscle map card on Profile; {count} is how many muscle groups were not trained in 7 days, {names} up to three of them joined by commas. One line.',

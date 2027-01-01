@@ -65,6 +65,7 @@ import { setWeightUnit } from '../src/lib/weightUnit';
 import { accentA, color, font, themed } from '../src/theme/tokens';
 import { LIGHT_MODE_ENABLED, useTheme, useThemed } from '../src/theme/ThemeProvider';
 import { APP_LANGS, getLang, NATIVE_LANG_NAME, t, type Lang, type LangPref } from '../src/i18n';
+import { sensorStore } from '../src/velocity/state';
 import { nameNeedsSystemFont } from '../src/i18n/scripts';
 import { fontPlatform, systemFontFor } from '../src/theme/fontForLang';
 import { profileNameLabel } from '../src/i18n/defaultLabels';
@@ -210,6 +211,7 @@ function BackChevronLeftIcon({ color: strokeColor }: { color: string }) {
 export default function Settings() {
   useThemed();
   const router = useRouter();
+  const sensor = sensorStore.use((s) => s);
   const insets = useSafeAreaInsets();
 
   const [settings, setSettings] = useState<SettingsOut>(DEFAULT_SETTINGS);
@@ -468,6 +470,20 @@ export default function Settings() {
       isLast={last}
     />
   );
+  // RepOne sensor.
+  const repOneRow = (last: boolean) => (
+    <LinkRow
+      icon={<DumbbellIcon size={19} color={color.text2} />}
+      label="RepOne sensor"
+      sub={
+        sensor.status === 'connected'
+          ? `${sensor.demo ? 'Demo' : (sensor.deviceName ?? 'Connected')}${sensor.battery != null ? ` · ${sensor.battery}%` : ''}`
+          : 'Not connected · connect, demo, end-set timeout'
+      }
+      onPress={() => router.push('/velocity/device')}
+      isLast={last}
+    />
+  );
   const targetRow = (last: boolean) => (
     <TargetRow
       value={weeklyTarget}
@@ -617,6 +633,7 @@ export default function Settings() {
               {targetRow(false)}
               {bodyweightRow(false)}
               {platesRow(false)}
+              {repOneRow(false)}
               {autoRestRow(false)}
               {keepNotesRow(false)}
               {warmupsRow(false)}
@@ -697,6 +714,7 @@ export default function Settings() {
               {warmupsRow(false)}
               {deloadRow(false)}
               {platesRow(false)}
+              {repOneRow(false)}
               {targetRow(false)}
               {bodyweightRow(true)}
             </Section>

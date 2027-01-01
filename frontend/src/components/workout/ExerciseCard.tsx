@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { effortRowLine, type EffortScaleKind } from '../../domain/effort';
 import type { Unit } from '../../domain/units';
-import { useMemo } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 
 import { litRegions } from '../../domain/exerciseArtLit';
 import { useBodyFigure } from '../../lib/bodyFigure';
@@ -69,6 +69,8 @@ type Props = {
   onReorderStart: () => void;
   /** Tap on the avatar or name — routes to Exercise Detail. No-op when omitted. */
   onOpenDetail?: () => void;
+  /** extra content under a live set row (the velocity line). */
+  setFooter?: (setId: string) => ReactNode;
   /**
    * Editing a finished workout (#83, board 13a): the same card without the
    * note, the Rest Timer row, the ticks or the done bars, and with PREV as
@@ -127,6 +129,7 @@ export function ExerciseCard({
   onSetOpenChange,
   onReorderStart,
   onOpenDetail,
+  setFooter,
   edit,
 }: Props) {
   useThemed();
@@ -286,7 +289,7 @@ export function ExerciseCard({
           }
           const active = hasDone && idx === firstUndone;
           const suggestion = suggestionFor?.(s.id) ?? null;
-          return (
+          const row = (
             <SetRow
               key={s.id}
               exercise={exercise}
@@ -320,6 +323,14 @@ export function ExerciseCard({
               carryReps={carry.reps}
               active={active}
             />
+          );
+          return setFooter ? (
+            <Fragment key={s.id}>
+              {row}
+              {setFooter(s.id)}
+            </Fragment>
+          ) : (
+            row
           );
         })}
         {edit?.emptyHint ? <Text style={styles.emptyHint}>{edit.emptyHint}</Text> : null}

@@ -1,0 +1,63 @@
+# Velocity-based training (RepOne sensor)
+
+Adds velocity-based training (VBT) to Ischys with the [RepOne](https://www.reponestrength.com/) bar-speed sensor: sensor reps fill sets, speed is shown per set, and the exercise charts gain velocity-based 1RM and same-weight comparisons. Everything is opt-in: with no sensor connected, Ischys looks and behaves as before.
+
+## Licence: please read first
+
+Ischys is MIT. The RepOne BLE protocol (`src/velocity/protocol.ts`: service and characteristic UUIDs and the rep packet layout) is derived from [RepOnePersonal](https://github.com/squatsandsciencelabs/RepOnePersonal), which is licensed [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). That licence does not allow commercial use, so this code can't simply be relicensed as MIT. Before merging, the maintainers would need to decide whether that is acceptable, ask Squats & Science Labs for permission, or have the protocol layer reimplemented independently. Everything else in `src/velocity/` is original work and can be MIT.
+
+## What it does
+
+**During a workout**
+- A **sensor strip** at the top of an active workout shows sensor status (tap it to connect), a **Record** button, and, while a set is filling, a countdown to the end-set timeout (tap it to end the set now).
+- **Reps fill the next set.** Each sensor rep goes into the set Ischys already treats as next (`src/lib/nextSet.ts`, superset-aware), and the rep count is written through the screen's own `editReps`.
+- **End-set timeout** (default 30 s, set on the sensor screen). When no rep comes for that long, the set is ticked through the screen's own `toggleDone`, so the rest timer, effort prompt, Live Activity and Watch behave as if it was ticked by hand.
+- **Under each set:**
+  - first line: best mean velocity (coloured by velocity loss), ROM and loss %;
+  - second line: average, peak-end, peak velocity and PKH %.
+  - Invalid reps are ignored, using RepOne's rule.
+- **Readiness note:** today's speed compared with the last 6 weeks at the same weight, or with the lift's load-velocity profile. Warm-ups count too.
+- **Velocity stop:** a buzz and a "RACK IT" banner once speed drops a set % from the set's fastest rep, or falls under a speed floor. It can also end the set by itself. Warm-ups never trigger it.
+
+**Camera and video**
+- **Camera** (`/velocity/camera`): records the next set with a live overlay, stops by itself when the set ends, and saves the video to the gallery.
+- **Playback** (`/velocity/video/[setId]`): each rep's velocity appears at the moment it happened.
+
+**Charts and tools**
+- **Exercise → Charts:**
+  - velocity-based 1RM trend, with a minimum velocity threshold (MVT) per exercise;
+  - same-weight session comparison (fastest, average and e1RM, with deltas);
+  - the latest tested 1RM.
+- **Profile → Tools → VBT 1RM test:** a load ladder (~45–90% of the confirmed 1RM). The fastest clean rep of each set gives a linear load-velocity fit, solved at the MVT, with an R² quality check.
+
+**Setup**
+- **Settings → RepOne sensor:** connect a sensor, try a demo sensor (so the whole flow works without hardware), and set the end-set timeout and velocity stop.
+
+## Where it lives
+
+| Path | What |
+| --- | --- |
+| `src/velocity/` | protocol, maths (`logic`, `history`, `oneRmTest`, with `node --test` tests), sensor service, state, storage, workout hook, components |
+| `app/velocity/` | `device`, `camera`, `one-rm-test`, `video/[setId]` screens |
+| `app/workout/[id].tsx` | `useWorkoutVelocity`, `<SensorStrip>`, `setFooter` |
+| `src/components/workout/ExerciseCard.tsx` | optional `setFooter` prop (renders nothing when unused) |
+| `app/exercise/[id].tsx` | `<VbtSection>` after the Charts tab |
+| `app/settings.tsx`, `app/(tabs)/profile.tsx` | one entry each |
+
+## Storage
+
+- Per-set reps, videos and 1RM tests are kept in the profile database, in the `velo_sets` and `velo_1rm_tests` tables.
+- The tables are created with `CREATE TABLE IF NOT EXISTS` rather than a Drizzle migration. Converting them to a migration would be straightforward if preferred.
+- They are not yet included in backups or exports.
+- Device settings (timeout, velocity stop, MVT per exercise) use the expo-sqlite kv-store.
+
+## New dependencies
+
+- `react-native-ble-plx`: config plugin; needs a development build, not Expo Go.
+- `expo-camera`
+- `expo-keep-awake`
+
+## Not done yet
+
+- User-facing strings are English only; they are not yet in `locales/`.
+- Tested in the web preview with the demo sensor; not yet on an iPhone.

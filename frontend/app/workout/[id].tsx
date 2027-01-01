@@ -168,6 +168,10 @@ import {
 } from '../../src/components/workout/types';
 import { useThemed } from '../../src/theme/ThemeProvider';
 import { profileNameLabel, workoutLabel } from '../../src/i18n/defaultLabels';
+// the velocity module (src/velocity).
+import { useWorkoutVelocity } from '../../src/velocity/useWorkoutVelocity';
+import { SensorStrip } from '../../src/velocity/components/SensorStrip';
+import { SetVelocityLine } from '../../src/velocity/components/SetVelocityLine';
 
 const START_ELAPSED = 12 * 60 + 47; // seeded "12:47"
 const DEFAULT_REST = 120;
@@ -1920,6 +1924,16 @@ export default function ActiveWorkout() {
   const statusText = status === 'active' ? t('workout.statusActive') : status;
   const restSheetExercise = exercises.find((e) => e.id === restSheetExId) ?? null;
 
+  // RepOne sensor reps fill the next set; a quiet sensor ticks it.
+  const velocity = useWorkoutVelocity({
+    enabled: persist && !loading && status === 'active',
+    workoutId,
+    exercises,
+    unit: entryUnit,
+    onReps: (exId, setId, count) => editReps(exId, setId, String(count)),
+    onComplete: (exId, setId) => toggleDone(exId, setId),
+  });
+
   return (
     <View style={styles.root}>
       <WorkoutHeader
@@ -1979,6 +1993,14 @@ export default function ActiveWorkout() {
               <ActivityIndicator color={color.accent} />
             </View>
           )}
+
+          {persist && !loading && status === 'active' ? (
+            <SensorStrip
+              liveSetId={velocity.liveSetId}
+              secondsLeft={velocity.secondsLeft}
+              onCloseNow={velocity.closeNow}
+            />
+          ) : null}
 
           {!loading && exercises.length === 0 && <EmptyWorkout />}
 
@@ -2055,6 +2077,9 @@ export default function ActiveWorkout() {
               }
               supersetTag={supersetTagFor(ex.id)}
               restOverrideLabel={restLabelFor(ex.id)}
+              setFooter={(setId) => (
+                <SetVelocityLine setId={setId} live={velocity.liveSetId === setId} note={velocity.noteFor(setId)} />
+              )}
             />
             </View>
           ))}

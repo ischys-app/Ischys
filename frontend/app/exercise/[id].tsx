@@ -58,6 +58,7 @@ import { getLang } from '../../src/i18n/current';
 import { usesCommaDecimal } from '../../src/i18n/scripts';
 import { equipmentLabel } from '../../src/i18n/catalogNames';
 import { t } from '../../src/i18n';
+import { VbtSection } from '../../src/velocity/components/VbtSection';
 
 type TabKey = 'about' | 'history' | 'charts';
 
@@ -228,16 +229,20 @@ export default function ExerciseDetail() {
         ) : tab === 'history' ? (
           <HistoryTab history={history} />
         ) : (
-          <ChartsTab
-            records={records}
-            charts={charts}
-            exerciseName={exercise?.name ?? ''}
-            range={range}
-            onRangeChange={(r) => {
-              setRange(r);
-              void setChartRange(r);
-            }}
-          />
+          <>
+            <ChartsTab
+              records={records}
+              charts={charts}
+              exerciseName={exercise?.name ?? ''}
+              range={range}
+              onRangeChange={(r) => {
+                setRange(r);
+                void setChartRange(r);
+              }}
+            />
+            {/* velocity charts, same-weight comparison. */}
+            {id ? <VbtSection exerciseId={id} /> : null}
+          </>
         )}
       </ScrollView>
 

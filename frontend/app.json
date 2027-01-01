@@ -49,7 +49,14 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -93,6 +100,21 @@
               "es"
             ]
           }
+        }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "bluetoothAlwaysPermission": "Ischys connects to your RepOne sensor to log bar velocity for each rep."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Ischys records your sets so you can review each rep with its velocity.",
+          "microphonePermission": "Ischys records sound with your set videos.",
+          "recordAudioAndroid": true
         }
       ]
     ],

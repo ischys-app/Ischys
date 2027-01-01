@@ -16,7 +16,7 @@ import { fmtMonthYear, fmtVolumeLarge, metricLabel } from '../../src/lib/format'
 import { buildWeeklyBars, WEEK_BARS, type WeeklyBars } from '../../src/lib/weeklyBars';
 import { DEFAULT_NAME, setProfileName } from '../../src/lib/profileName';
 import { BodyMap } from '../../src/components/BodyMap';
-import { aggregateMuscleWork, isNeglected } from '../../src/domain/muscleMap';
+import { aggregateMuscleWork, summarizeMuscleWork } from '../../src/domain/muscleMap';
 import { loadBodyFigure, useBodyFigure } from '../../src/lib/bodyFigure';
 import { muscleWorkEntries } from '../../src/data/muscleMapRepo';
 import { getSettings } from '../../src/data/settingsRepo';
@@ -300,13 +300,14 @@ export default function Profile() {
                     <Text style={styles.muscleTitle}>{t('profile.last7')}</Text>
                     <Text style={styles.muscleSub}>
                       {(() => {
-                        const missed = [...muscle.work.entries()].filter(([, n]) =>
-                          isNeglected(n, muscle.historyDays, false),
-                        );
-                        if (missed.length === 0) return t('profile.allTrained');
+                        const summary = summarizeMuscleWork(muscle.work, muscle.historyDays);
+                        if (summary.kind === 'all') return t('profile.allTrained');
+                        if (summary.kind === 'some') {
+                          return t('profile.someTrained', { n: summary.trained, total: summary.total });
+                        }
                         return t('profile.notTrained', {
-                          count: missed.length,
-                          names: missed.slice(0, 3).map(([r]) => muscleNameLabel(r, getLang())).join(', '),
+                          count: summary.regions.length,
+                          names: summary.regions.slice(0, 3).map((r) => muscleNameLabel(r, getLang())).join(', '),
                         });
                       })()}
                     </Text>

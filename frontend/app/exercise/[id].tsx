@@ -59,6 +59,9 @@ import { usesCommaDecimal } from '../../src/i18n/scripts';
 import { equipmentLabel } from '../../src/i18n/catalogNames';
 import { t } from '../../src/i18n';
 import { VbtSection } from '../../src/velocity/components/VbtSection';
+import { SetVelocityLine } from '../../src/velocity/components/SetVelocityLine';
+import { velocitySetIds } from '../../src/velocity/data';
+import { useStoredVelocity } from '../../src/velocity/useStoredVelocity';
 
 type TabKey = 'about' | 'history' | 'charts';
 
@@ -227,7 +230,7 @@ export default function ExerciseDetail() {
         ) : tab === 'about' ? (
           <AboutTab exercise={exercise} onAddMuscles={openEdit} />
         ) : tab === 'history' ? (
-          <HistoryTab history={history} />
+          <HistoryTab history={history} exerciseId={id ?? ''} exerciseName={exercise?.name ?? ''} />
         ) : (
           <>
             <ChartsTab
@@ -462,9 +465,27 @@ function fmtSetValue(s: HistorySetOut, unit: Unit): string {
   return `${formatWeight(s.weight, unit)} × ${reps}`;
 }
 
-function HistoryTab({ history }: { history: HistorySessionOut[] }) {
+function HistoryTab({
+  history,
+  exerciseId,
+  exerciseName,
+}: {
+  history: HistorySessionOut[];
+  exerciseId: string;
+  exerciseName: string;
+}) {
   useThemed();
   const unit = useWeightUnit();
+  // Sensor data per set, keyed `${workoutId}|${position}`.
+  const workoutKey = history.map((h) => h.workout_id).join(',');
+  const velocityIds = useMemo(() => {
+    try {
+      return velocitySetIds(exerciseId, workoutKey ? workoutKey.split(',') : []);
+    } catch {
+      return new Map<string, string>();
+    }
+  }, [exerciseId, workoutKey]);
+  useStoredVelocity([...velocityIds.values()]);
   // Effort per set (#84): a column on the right, blank for an unrated set and
   // absent altogether with the setting Off or in a session nobody rated.
   const effortMode = useEffortMode();
@@ -500,20 +521,33 @@ function HistoryTab({ history }: { history: HistorySessionOut[] }) {
             ) : null}
           </View>
           <View style={styles.sessionSets}>
-            {session.sets.map((s, i) => (
-              <View key={`${s.position}-${i}`} style={styles.setRow}>
-                <Text style={styles.setIdx}>{setIndex(session.sets, i)}</Text>
-                <Text style={styles.setValue}>{fmtSetValue(s, unit)}</Text>
-                {s.is_pr ? (
-                  <View style={styles.bestPill}>
-                    <Text style={styles.bestText}>{t('exerciseDetail.best')}</Text>
+            {session.sets.map((s, i) => {
+              const velocitySetId = velocityIds.get(`${session.workout_id}|${s.position}`);
+              return (
+                <View key={`${s.position}-${i}`}>
+                  <View style={styles.setRow}>
+                    <Text style={styles.setIdx}>{setIndex(session.sets, i)}</Text>
+                    <Text style={styles.setValue}>{fmtSetValue(s, unit)}</Text>
+                    {s.is_pr ? (
+                      <View style={styles.bestPill}>
+                        <Text style={styles.bestText}>{t('exerciseDetail.best')}</Text>
+                      </View>
+                    ) : null}
+                    {rated && effortKind && s.rpe != null ? (
+                      <Text style={styles.effortCell}>{effortValue(s.rpe, effortKind)}</Text>
+                    ) : null}
                   </View>
-                ) : null}
-                {rated && effortKind && s.rpe != null ? (
-                  <Text style={styles.effortCell}>{effortValue(s.rpe, effortKind)}</Text>
-                ) : null}
-              </View>
-            ))}
+                  {velocitySetId ? (
+                    <SetVelocityLine
+                      setId={velocitySetId}
+                      live={false}
+                      indent={32}
+                      title={`${exerciseName} · ${fmtDateOnly(session.date)} · set ${setIndex(session.sets, i)}`}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         </View>
         );

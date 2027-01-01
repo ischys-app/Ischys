@@ -2078,7 +2078,14 @@ export default function ActiveWorkout() {
               supersetTag={supersetTagFor(ex.id)}
               restOverrideLabel={restLabelFor(ex.id)}
               setFooter={(setId) => (
-                <SetVelocityLine setId={setId} live={velocity.liveSetId === setId} note={velocity.noteFor(setId)} />
+                <SetVelocityLine
+                  setId={setId}
+                  live={velocity.liveSetId === setId}
+                  note={velocity.noteFor(setId)}
+                  before={velocity.beforeFor(setId)}
+                  onToggleRep={velocity.toggleRep}
+                  title={`${ex.name} · set ${ex.sets.findIndex((s) => s.id === setId) + 1}`}
+                />
               )}
             />
             </View>

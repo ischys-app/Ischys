@@ -72,6 +72,30 @@ export function loadForSets(setIds: readonly string[]): {
   return { reps, videos };
 }
 
+/**
+ * Set ids with sensor reps for one exercise in the given workouts, keyed
+ * `${workoutId}|${position}` (the exercise history lists sets by position).
+ */
+export function velocitySetIds(exerciseId: string, workoutIds: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const ids = [...new Set(workoutIds)].filter(Boolean);
+  if (!exerciseId || !ids.length) return out;
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400);
+    const rows = conn().getAllSync<{ set_id: string; position: number; workout_id: string }>(
+      `SELECT s.id AS set_id, s.position, we.workout_id
+         FROM velo_sets v
+         JOIN workout_sets s ON s.id = v.set_id
+         JOIN workout_exercises we ON we.id = s.workout_exercise_id
+        WHERE we.exercise_id = ? AND we.workout_id IN (${chunk.map(() => '?').join(',')})
+          AND (v.reps <> '[]' OR v.video_uri IS NOT NULL)`,
+      [exerciseId, ...chunk],
+    );
+    for (const r of rows) out.set(`${r.workout_id}|${r.position}`, r.set_id);
+  }
+  return out;
+}
+
 export function saveReps(setId: string, reps: readonly VelocityRep[]): void {
   conn().runSync(
     `INSERT INTO velo_sets (set_id, reps, updated_at) VALUES (?, ?, ?)

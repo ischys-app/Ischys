@@ -12,6 +12,8 @@ export type VelocityRep = SensorRep & {
   at: number;
   /** Seconds into the set's video, when one was recording. */
   videoTime?: number;
+  /** Thrown out by the user (e.g. getting into position registered as a rep). */
+  excluded?: boolean;
 };
 
 export type SetVideo = { uri: string; recordedAt: number };
@@ -37,10 +39,63 @@ export type VelocitySummary = {
 
 /**
  * RepOne's rule for a usable rep: mean and peak velocity both above 0 and
- * under 10 m/s, and some range of motion. Anything else is a misread.
+ * under 10 m/s, and some range of motion. Anything else is a misread. A rep
+ * the user threw out doesn't count either.
  */
-export const isValidRep = (r: SensorRep): boolean =>
-  r.meanVelocity > 0 && r.meanVelocity < 10 && r.peakVelocity > 0 && r.peakVelocity < 10 && r.romMm > 0;
+export const isValidRep = (r: SensorRep & { excluded?: boolean }): boolean =>
+  !r.excluded && r.meanVelocity > 0 && r.meanVelocity < 10 && r.peakVelocity > 0 && r.peakVelocity < 10 && r.romMm > 0;
+
+/** Whether the sensor sent something unusable (as opposed to the user throwing it out). */
+export const isMisread = (r: SensorRep): boolean => !isValidRep({ ...r, excluded: false });
+
+/** The set's rep count: every rep the user kept. */
+export const keptCount = (reps: readonly VelocityRep[] | undefined): number =>
+  (reps ?? []).filter((r) => !r.excluded).length;
+
+/** Throw out rep `index`, or bring it back. */
+export function toggleExcluded(reps: readonly VelocityRep[], index: number): VelocityRep[] {
+  return reps.map((r, i) => (i === index ? { ...r, excluded: !r.excluded } : r));
+}
+
+/** One row of the rep table under a set. */
+export type RepRow = {
+  n: number;
+  mean: number;
+  peak: number;
+  romCm: number;
+  /** Where in the ROM peak velocity happened, %; null without data. */
+  pkhPct: number | null;
+  /** Raw sensor duration field (believed to be ms). */
+  duration: number;
+  /** Slower than the set's fastest counted rep, %; null for the fastest or a rep that doesn't count. */
+  lossPct: number | null;
+  /** Seconds after the set's first rep. */
+  atSec: number;
+  excluded: boolean;
+  misread: boolean;
+};
+
+export function repRows(reps: readonly VelocityRep[] | undefined): RepRow[] {
+  const list = reps ?? [];
+  const counted = list.filter(isValidRep);
+  const best = counted.length ? Math.max(...counted.map((r) => r.meanVelocity)) : 0;
+  const t0 = list[0]?.at ?? 0;
+  return list.map((r, i) => {
+    const ok = isValidRep(r);
+    return {
+      n: i + 1,
+      mean: r.meanVelocity,
+      peak: r.peakVelocity,
+      romCm: Math.round(r.romMm / 10),
+      pkhPct: r.peakHeight > 0 && r.peakHeight <= r.romMm ? Math.round((100 * r.peakHeight) / r.romMm) : null,
+      duration: r.duration,
+      lossPct: ok && best > 0 && r.meanVelocity < best ? Math.round(((best - r.meanVelocity) / best) * 100) : null,
+      atSec: Math.round((r.at - t0) / 1000),
+      excluded: !!r.excluded,
+      misread: isMisread(r),
+    };
+  });
+}
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -87,8 +142,7 @@ export function lossBand(pct: number | null): LossBand {
 /** Appends a rep unless the sensor resent it (it does after a reconnect). */
 export function addRep(reps: readonly VelocityRep[] | undefined, rep: VelocityRep): VelocityRep[] {
   const list = reps ?? [];
-  if (list.some((r) => r.deviceRepId === rep.deviceRepId)) return list.slice();
-  return [...list, rep];
+  if (list.some((r) => r.deviceRepId === rep.deviceRepId)) return list.slice();  return [...list, rep];
 }
 
 /**

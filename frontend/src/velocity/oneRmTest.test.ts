@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fastestClean, fitAdvice, fitQuality, suggestLadder, testResult } from './oneRmTest.ts';
+import { equipmentCaveat, fastestClean, fitAdvice, fitQuality, suggestLadder, testResult } from './oneRmTest.ts';
 
 test('suggestLadder: 100 kg bench → 45/60/75/85/90 kg', () => {
   const l = suggestLadder(100);
@@ -37,6 +37,42 @@ test('testResult: 1RM at the MVT from the fastest clean rep per set', () => {
   assert.equal(r.quality, 'good');
   assert.equal(r.spreadKg, 40);
   assert.deepEqual(fitAdvice(r, 100), []);
+});
+
+test('light, flat cable test is flagged rough, not trusted', () => {
+  // The reported pushdown: 15–35 kg, speed 0.88 → 0.80 m/s, MVT 0.3.
+  const pts = [
+    [15, 0.88],
+    [20, 0.86],
+    [25, 0.84],
+    [35, 0.8],
+  ].map(([loadKg, v]) => ({ loadKg, reps: [v], excluded: [] }));
+  const r = testResult(pts, 0.3);
+  assert.ok(r);
+  assert.ok(r.oneRm > 140, `extrapolates far: ${r.oneRm}`);
+  assert.equal(r.quality, 'good'); // the line itself is straight…
+  assert.equal(r.rough, true); // …but it is stretched too far and too flat
+  assert.ok(r.reachPct < 30);
+  assert.equal(r.speedDropMs, 0.08);
+  const tips = fitAdvice(r, 60);
+  assert.match(tips[0], /only \d+% of this estimate/);
+  assert.match(tips[1], /barely changed/);
+  assert.ok(tips.some((t) => /30% away/.test(t)));
+});
+
+test('a test that reaches heavy loads is not rough', () => {
+  const pts = [45, 60, 75, 85].map((loadKg) => ({ loadKg, reps: [1.35 - 0.0115 * loadKg], excluded: [] }));
+  const r = testResult(pts, 0.17);
+  assert.ok(r);
+  assert.equal(r.rough, false);
+  assert.ok(r.reachPct >= 80);
+});
+
+test('equipmentCaveat: barbell none, cable and machine warned', () => {
+  assert.equal(equipmentCaveat('barbell'), null);
+  assert.match(equipmentCaveat('cable') ?? '', /Cable/);
+  assert.match(equipmentCaveat('machine') ?? '', /Machine/);
+  assert.match(equipmentCaveat('dumbbell') ?? '', /rough guide/);
 });
 
 test('fitQuality bands', () => {

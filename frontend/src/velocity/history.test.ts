@@ -1,4 +1,44 @@
 import { test } from 'node:test';
+import assertStrict from 'node:assert/strict';
+
+import { lastAtWeight as lastAt, type VbtSet as Vs } from './history.ts';
+
+const vs = (workoutId: string, at: number, weightKg: number, v: number[], type = 'normal'): Vs => ({
+  setId: `${workoutId}-${weightKg}-${v[0]}`,
+  workoutId,
+  at,
+  weightKg,
+  reps: v.length,
+  type,
+  velReps: v.map((meanVelocity, i) => ({
+    deviceRepId: i,
+    repNumber: i + 1,
+    meanVelocity,
+    peakVelocity: meanVelocity + 0.3,
+    romMm: 500,
+    peakHeight: 0,
+    duration: 0,
+    at: at + i * 3000,
+  })),
+});
+
+test('lastAtWeight: latest earlier session at this weight, same kind of set', () => {
+  const sets = [
+    vs('w1', 1000, 140, [0.6, 0.5]),
+    vs('w2', 2000, 140, [0.65, 0.55]),
+    vs('w2', 2100, 140, [0.62, 0.5]),
+    vs('w2', 2200, 60, [1.1], 'warmup'),
+    vs('w3', 3000, 120, [0.8]),
+    vs('today', 4000, 140, [0.7]),
+  ];
+  const last = lastAt(sets, { workoutId: 'today', weightKg: 140.5 });
+  assertStrict.ok(last);
+  assertStrict.equal(last.workoutId, 'w2');
+  assertStrict.equal(last.sets.length, 2);
+  assertStrict.equal(lastAt(sets, { workoutId: 'today', weightKg: 60 }), null); // only a warm-up there
+  assertStrict.equal(lastAt(sets, { workoutId: 'today', weightKg: 60, warmup: true })?.workoutId, 'w2');
+  assertStrict.equal(lastAt(sets, { workoutId: 'today', weightKg: 100 }), null);
+});
 import assert from 'node:assert/strict';
 
 import { lvProfile, readiness, sessionsAtWeight, velocityOneRmTrend, weightsTrained, type VbtSet } from './history.ts';

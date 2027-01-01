@@ -13,11 +13,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Exercise } from '../components/workout/types';
 import { locateNextSet } from '../lib/nextSet';
 import { loadForSets, loadVbtHistory, saveReps } from './data';
-import { readiness, type Readiness, type VbtSet } from './history';
+import { lastAtWeight, readiness, type Readiness, type VbtSet } from './history';
 import * as Haptics from 'expo-haptics';
 import { Vibration } from 'react-native';
 
-import { addRep, secondsToClose, shouldClose, velocityStopHit } from './logic';
+import { addRep, keptCount, secondsToClose, shouldClose, summarize, toggleExcluded, velocityStopHit } from './logic';
 import { recordingClock } from './recordingClock';
 import { sensor } from './sensor';
 import { getMvt, velocityActions, velocityStore, type VelocityTarget } from './state';
@@ -92,7 +92,7 @@ export function useWorkoutVelocity({ enabled, workoutId, exercises, unit, onReps
         // kept in memory for this session
       }
       setLiveBoth(target);
-      handlers.current.onReps(target.exerciseId, target.setId, reps.length);
+      handlers.current.onReps(target.exerciseId, target.setId, keptCount(reps));
 
       // Velocity stop: once per set, not on warm-ups.
       const st = velocityStore.get();
@@ -142,6 +142,24 @@ export function useWorkoutVelocity({ enabled, workoutId, exercises, unit, onReps
     if (s && !s.done) handlers.current.onComplete(l.exerciseId, l.setId);
   };
 
+  /**
+   * Throw a rep out (a setup movement the sensor counted) or bring it back.
+   * Stored with the set, and the set's rep count follows the kept reps.
+   */
+  const toggleRep = (setId: string, index: number) => {
+    const current = velocityStore.get().reps[setId];
+    if (!current?.[index]) return;
+    const reps = toggleExcluded(current, index);
+    velocityStore.set((s) => ({ reps: { ...s.reps, [setId]: reps } }));
+    try {
+      saveReps(setId, reps);
+    } catch {
+      // kept in memory for this session
+    }
+    const ex = exercisesRef.current.find((e) => e.sets.some((x) => x.id === setId));
+    if (ex) handlers.current.onReps(ex.id, setId, keptCount(reps));
+  };
+
   // Publish where the sensor and camera point, for the camera screen.
   let target: VelocityTarget | null = null;
   if (enabled) {
@@ -187,13 +205,13 @@ export function useWorkoutVelocity({ enabled, workoutId, exercises, unit, onReps
     [],
   );
 
-  // History of the exercises on screen (last 60 days), for the readiness note.
+  // History of the exercises on screen (last year), for the readiness and last-time notes.
   const catalogKey = exercises.map((e) => e.exerciseCatalogId ?? '').join(',');
   const [history, setHistory] = useState<Map<string, VbtSet[]>>(() => new Map());
   useEffect(() => {
     if (!enabled) return;
     try {
-      setHistory(loadVbtHistory(catalogKey.split(','), Date.now() - 60 * 86_400_000));
+      setHistory(loadVbtHistory(catalogKey.split(','), Date.now() - 365 * 86_400_000));
     } catch {
       // no note rather than a broken workout
     }
@@ -226,9 +244,41 @@ export function useWorkoutVelocity({ enabled, workoutId, exercises, unit, onReps
     );
   };
 
+  /**
+   * Before you lift: under each exercise's next open set with a weight, what
+   * the bar did the last time you lifted that weight (same kind of set).
+   */
+  const beforeFor = (setId: string): string | null => {
+    if (!enabled || !workoutId) return null;
+    const ex = exercises.find((e) => e.sets.some((s) => s.id === setId));
+    if (!ex?.exerciseCatalogId) return null;
+    const open = ex.sets.find((s) => !s.done && !(allReps[s.id]?.length ?? 0));
+    if (!open || open.id !== setId) return null;
+    const shown = Number((open.weight || open.prevWeight || '').replace(',', '.'));
+    if (!(shown > 0)) return null;
+    const weightKg = unit === 'lb' ? shown * 0.45359237 : shown;
+    const last = lastAtWeight(history.get(ex.exerciseCatalogId) ?? [], {
+      workoutId,
+      weightKg,
+      warmup: open.type === 'warmup',
+    });
+    if (!last) return null;
+    const when = new Date(last.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const parts = last.sets.slice(0, 4).flatMap((s) => {
+      const sum = summarize(s.velReps);
+      if (!sum) return [];
+      return [`${sum.best.toFixed(2)} m/s ×${keptCount(s.velReps)}${sum.lossPct != null ? ` ${sum.lossPct}%↓` : ''}`];
+    });
+    if (!parts.length) return null;
+    const more = last.sets.length > 4 ? ` +${last.sets.length - 4}` : '';
+    return `Last time at ${shown} ${unit} (${when}): ${parts.join(' · ')}${more}`;
+  };
+
   const liveReps = live ? velocityStore.get().reps[live.setId] : undefined;
   return {
     noteFor,
+    beforeFor,
+    toggleRep,
     liveSetId: live?.setId ?? null,
     secondsLeft: secondsToClose(liveReps, velocityStore.get().timeoutSec, now),
     closeNow,

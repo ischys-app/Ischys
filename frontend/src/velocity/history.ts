@@ -131,6 +131,31 @@ export function weightsTrained(sets: readonly VbtSet[]): { weightKg: number; ses
 
 // --- load-velocity profile ---
 
+/**
+ * The last session before this workout with sensor reps at (about) this
+ * weight: its sets of the same kind (warm-up or working), oldest first. For the
+ * "last time" note you read before lifting.
+ */
+export function lastAtWeight(
+  sets: readonly VbtSet[],
+  today: { workoutId: string; weightKg: number; warmup?: boolean },
+): { workoutId: string; at: number; sets: VbtSet[] } | null {
+  const match = sets.filter(
+    (s) =>
+      s.workoutId !== today.workoutId &&
+      hasVelocity(s) &&
+      sameWeight(s.weightKg, today.weightKg) &&
+      isWarmup(s) === !!today.warmup,
+  );
+  if (!match.length) return null;
+  const latest = match.reduce((a, b) => (b.at > a.at ? b : a));
+  return {
+    workoutId: latest.workoutId,
+    at: latest.at,
+    sets: match.filter((s) => s.workoutId === latest.workoutId),
+  };
+}
+
 export type LvProfile = {
   /** velocity = intercept + slope × load (slope is negative). */
   intercept: number;

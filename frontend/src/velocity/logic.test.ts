@@ -1,6 +1,48 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { keptCount, repRows, summarize as summarizeReps, toggleExcluded, velocityStopHit as stopHit } from './logic.ts';
+
+const mk = (meanVelocity: number, i: number) => ({
+  deviceRepId: i,
+  repNumber: i + 1,
+  meanVelocity,
+  peakVelocity: meanVelocity * 1.6,
+  romMm: 540,
+  peakHeight: 300,
+  duration: 900,
+  at: 1_000_000 + i * 3000,
+});
+
+test('a thrown-out setup rep stops counting everywhere, and comes back', () => {
+  // getting into position registered a slow 0.21 first
+  const reps = [0.21, 0.62, 0.58, 0.51].map(mk);
+  assert.equal(summarizeReps(reps)?.lossPct, 18);
+  const out = toggleExcluded(reps, 0);
+  assert.equal(out[0].excluded, true);
+  assert.equal(keptCount(out), 3);
+  assert.equal(summarizeReps(out)?.first, 0.62);
+  assert.equal(stopHit(out, { mode: 'floor', floor: 0.3, endSet: false }), null);
+  const back = toggleExcluded(out, 0);
+  assert.equal(keptCount(back), 4);
+  assert.equal(back[0].excluded, false);
+});
+
+test('repRows: per-rep table with loss vs the fastest counted rep', () => {
+  const reps = toggleExcluded([0.2, 0.62, 0.58, 0.47].map(mk), 0);
+  const rows = repRows(reps);
+  assert.equal(rows.length, 4);
+  assert.deepEqual(
+    rows.map((r) => [r.n, r.excluded, r.lossPct, r.atSec, r.romCm, r.pkhPct]),
+    [
+      [1, true, null, 0, 54, 56],
+      [2, false, null, 3, 54, 56],
+      [3, false, 6, 6, 54, 56],
+      [4, false, 24, 9, 54, 56],
+    ],
+  );
+});
+
 import {
   addRep,
   detailLine,

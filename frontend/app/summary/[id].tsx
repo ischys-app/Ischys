@@ -60,6 +60,8 @@ import { PROFILES_ENABLED, useActiveProfile } from '../../src/lib/activeProfile'
 import { ProfileAvatar } from '../../src/components/ProfileAvatar';
 import { maybeRequestReviewAfterFinish } from '../../src/lib/reviewPrompt';
 import { getSummary } from '../../src/lib/summaryCache';
+import { SetVelocityLine } from '../../src/velocity/components/SetVelocityLine';
+import { useStoredVelocity } from '../../src/velocity/useStoredVelocity';
 import { recordDeltaDisplay, recordDisplay } from '../../src/domain/records';
 import { effortLabel, type EffortScaleKind } from '../../src/domain/effort';
 import { countWorkingSets } from '../../src/domain/stats';
@@ -487,6 +489,10 @@ export default function WorkoutSummary() {
     };
   }, [summary, canPrompt]);
 
+  // Tap an exercise to see its sets with the sensor's numbers.
+  const [openExercise, setOpenExercise] = useState<string | null>(null);
+  useStoredVelocity(view ? view.workout.exercises.flatMap((we) => we.sets.map((s) => s.id)) : []);
+
   // Empty shell while the fallback is loading (or if it never loads).
   if (!view) {
     return (
@@ -668,8 +674,17 @@ export default function WorkoutSummary() {
         <View style={styles.exerciseList}>
           {workout.exercises.map((we) => {
             const anyPr = we.sets.some((s) => s.is_pr);
+            const isOpen = openExercise === we.id;
+            const shownSets = we.sets.filter((s) => s.done);
             return (
-              <View key={we.id} style={styles.exerciseRow}>
+              <View key={we.id}>
+              <Pressable
+                style={styles.exerciseRow}
+                onPress={() => setOpenExercise(isOpen ? null : we.id)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isOpen }}
+                accessibilityLabel={`${we.exercise.name}: ${isOpen ? 'hide' : 'show'} sets`}
+              >
                 <ExerciseAvatar
                   imageUrl={mediaUrl(we.exercise.image_url)}
                   initials={we.exercise.initials}
@@ -688,6 +703,30 @@ export default function WorkoutSummary() {
                 {/* Sets done, by the header's rule (countWorkingSets): one planned
                     and left unticked is not a set, and neither is a warm-up. */}
                 <Text maxFontSizeMultiplier={textScale.fixed} style={styles.exerciseSetCount}>{t('common.setsCount', { count: countWorkingSets(we.sets) })}</Text>
+                <Text style={styles.exerciseSetCount}>{isOpen ? '▾' : '▸'}</Text>
+              </Pressable>
+              {isOpen ? (
+                <View style={styles.setList}>
+                  {shownSets.map((s, i) => (
+                    <View key={s.id}>
+                      <View style={styles.setListRow}>
+                        <Text style={styles.setListIdx}>{s.type === 'warmup' ? 'W' : String(i + 1)}</Text>
+                        <Text style={styles.setListValue}>
+                          {s.weight == null ? 'BW' : `${weightLabel(s.weight, unit)} ${unit}`} × {s.reps ?? 0}
+                        </Text>
+                        {s.is_pr ? <StarIcon size={12} color={color.success} strokeWidth={2.4} /> : null}
+                      </View>
+                      <SetVelocityLine
+                        setId={s.id}
+                        live={false}
+                        indent={28}
+                        title={`${we.exercise.name} · set ${i + 1}`}
+                      />
+                    </View>
+                  ))}
+                  {!shownSets.length ? <Text style={styles.setListIdx}>No sets done.</Text> : null}
+                </View>
+              ) : null}
               </View>
             );
           })}
@@ -1209,6 +1248,10 @@ const styles = themed(() =>
       color: color.text2,
       fontVariant: tabular,
     },
+    setList: { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 4, gap: 2 },
+    setListRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 },
+    setListIdx: { width: 18, fontFamily: font.monoRegular, fontSize: 12, color: color.text3 },
+    setListValue: { fontFamily: font.monoMedium, fontSize: 13, color: color.text1, fontVariant: tabular },
 
     // MUSCLE SPLIT
     muscleCard: {

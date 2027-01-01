@@ -21,7 +21,15 @@ import { ScreenHeader } from '../../src/velocity/components/ScreenHeader';
 import { SensorStrip } from '../../src/velocity/components/SensorStrip';
 import { loadOneRmTests, loadTrainedExercises, loadVbtHistory, saveOneRmTest, type TrainedExercise } from '../../src/velocity/data';
 import { lvProfile, MVT_OPTIONS } from '../../src/velocity/history';
-import { fastestClean, fitAdvice, suggestLadder, testResult, type LadderStep, type TestPoint } from '../../src/velocity/oneRmTest';
+import {
+  equipmentCaveat,
+  fastestClean,
+  fitAdvice,
+  suggestLadder,
+  testResult,
+  type LadderStep,
+  type TestPoint,
+} from '../../src/velocity/oneRmTest';
 import { sensor } from '../../src/velocity/sensor';
 import { getMvt, sensorStore, setMvt } from '../../src/velocity/state';
 
@@ -118,6 +126,32 @@ export default function OneRmTestScreen() {
 
   const result = useMemo(() => testResult(points, mvt), [points, mvt]);
 
+  const fmtKg = (kg: number) => `${dsp(kg)} ${unit}`;
+
+  /** One more set past the plan, ~10% of the confirmed 1RM heavier than the last. */
+  const addHeavierSet = () => {
+    const last = points[points.length - 1]?.loadKg ?? 0;
+    const jump = Math.max(step, Math.round((dsp(confirmedKg ?? last) * 0.1) / step) * step);
+    const loadKg = fromDsp(Math.round((dsp(last) + jump) / step) * step);
+    const pct = confirmedKg ? Math.round((100 * loadKg) / confirmedKg) : 0;
+    setLadder((l) => [...l, { pct, loadKg, reps: '1–2', optional: true, note: 'Extra heavy set: crisp reps, full rest.' }]);
+    setPoints((ps) => [...ps, { loadKg, reps: [], excluded: [] }]);
+    setActive(points.length);
+  };
+
+  const confirmSave = () => {
+    if (!result) return;
+    if (!result.rough) return save();
+    Alert.alert(
+      'Rough estimate',
+      `${fmtKg(result.oneRm)} leans on a long extrapolation from light sets. Save it anyway, or add heavier sets first?`,
+      [
+        { text: 'Add a heavier set', onPress: addHeavierSet },
+        { text: 'Save anyway', style: 'destructive', onPress: save },
+      ],
+    );
+  };
+
   const save = () => {
     if (!exId || !result) return;
     try {
@@ -202,6 +236,11 @@ export default function OneRmTestScreen() {
                   </View>
                   <Text style={styles.hint}>Squat ~0.25–0.35 · bench ~0.12–0.20 · deadlift ~0.15–0.20. Individuals vary.</Text>
                 </View>
+                {equipmentCaveat(exercise.equipment) ? (
+                  <View style={[styles.card, styles.cardWarn]}>
+                    <Text style={styles.body}>{equipmentCaveat(exercise.equipment)}</Text>
+                  </View>
+                ) : null}
                 <View style={styles.card}>
                   <Text style={styles.cardTitle}>Before you start</Text>
                   <Text style={styles.body}>
@@ -307,20 +346,28 @@ export default function OneRmTestScreen() {
               );
             })}
 
+            <Pressable style={styles.secondary} onPress={addHeavierSet}>
+              <Text style={styles.secondaryText}>+ Add a heavier set</Text>
+            </Pressable>
+
             <Text style={styles.section}>RESULT</Text>
             <View style={styles.card}>
               {result ? (
                 <>
                   <View style={styles.rowBetween}>
                     <View>
-                      <Text style={styles.label}>Estimated 1RM</Text>
-                      <Text style={styles.result}>
+                      <Text style={styles.label}>{result.rough ? 'Rough guess' : 'Estimated 1RM'}</Text>
+                      <Text style={[styles.result, result.rough && styles.resultRough]}>
+                        {result.rough ? '~' : ''}
                         {dsp(result.oneRm)} {unit}
                       </Text>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={[styles.quality, { color: QUALITY[result.quality]() }]}>
                         R² {result.r2} · {result.quality}
+                      </Text>
+                      <Text style={[styles.hint, result.rough && { color: color.warning }]}>
+                        heaviest set {result.reachPct}% of it
                       </Text>
                       {confirmedKg ? (
                         <Text style={styles.hint}>
@@ -331,7 +378,7 @@ export default function OneRmTestScreen() {
                     </View>
                   </View>
                   <LvChart points={result.points} intercept={result.intercept} slope={result.slope} mvt={mvt} oneRm={result.oneRm} />
-                  {fitAdvice(result, confirmedKg).map((t) => (
+                  {fitAdvice(result, confirmedKg, fmtKg).map((t) => (
                     <Text key={t} style={styles.hint}>
                       • {t}
                     </Text>
@@ -342,8 +389,8 @@ export default function OneRmTestScreen() {
                 <Text style={styles.hint}>Needs at least two sets, 10 kg apart, with a clean rep each.</Text>
               )}
             </View>
-            <Pressable style={[styles.cta, !result && styles.ctaOff]} onPress={save} disabled={!result}>
-              <Text style={styles.ctaText}>Save test</Text>
+            <Pressable style={[styles.cta, !result && styles.ctaOff]} onPress={confirmSave} disabled={!result}>
+              <Text style={styles.ctaText}>{result?.rough ? 'Save test (rough)' : 'Save test'}</Text>
             </Pressable>
             <Pressable style={styles.secondary} onPress={() => setStage('setup')}>
               <Text style={styles.secondaryText}>Back to setup</Text>
@@ -409,6 +456,7 @@ const styles = themed(() =>
     section: { fontFamily: font.monoMedium, fontSize: 11, letterSpacing: 1, color: color.text3, marginTop: 6 },
     card: { backgroundColor: color.surface1, borderWidth: 1, borderColor: color.border, borderRadius: 14, padding: 14, gap: 8 },
     cardOn: { borderColor: color.accent },
+    cardWarn: { borderColor: color.warning },
     cardTitle: { fontFamily: font.titleSemi, fontSize: 15, color: color.text1 },
     body: { fontFamily: font.bodyRegular, fontSize: 13, lineHeight: 19, color: color.text2 },
     hint: { fontFamily: font.bodyRegular, fontSize: 12, lineHeight: 17, color: color.text3 },
@@ -453,6 +501,7 @@ const styles = themed(() =>
     smallBtn: { backgroundColor: color.surface3, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9 },
     smallBtnText: { fontFamily: font.bodyMedium, fontSize: 13, color: color.text1 },
     result: { fontFamily: font.monoSemi, fontSize: 28, color: color.text1 },
+    resultRough: { color: color.warning },
     quality: { fontFamily: font.monoMedium, fontSize: 13 },
     cta: { backgroundColor: color.accent, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 6 },
     ctaOff: { opacity: 0.4 },

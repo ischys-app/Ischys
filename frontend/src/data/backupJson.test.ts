@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backupFavourites, backupWorkouts, readJsonSet, toJsonSet } from './backupJson.ts';
+import { workoutVolume, type SetLike } from '../domain/stats.ts';
+import { backupFavourites, backupWorkouts, readJsonSet, restoredVolume, toJsonSet, type JsonSet } from './backupJson.ts';
 
 test('a rated set round-trips through the JSON backup', () => {
   const set = { type: 'normal', weight: 60, reps: 8, done: true, isPr: true, rpe: 8.5 };
@@ -116,4 +117,30 @@ test('backupFavourites reads names back and ignores junk', () => {
     ['Bench Press', 'Row'],
   );
   assert.throws(() => backupFavourites('not json'));
+});
+
+test('a restored workout keeps the volume of its bodyweight sets', () => {
+  // Ten pull-ups at 80 kg. The file has the total, but not the bodyweight.
+  const pullUps = { position: 0, type: 'normal', weight: null, reps: 10, done: true, isPr: false, rpe: null };
+  const finished = workoutVolume([{ ...pullUps, kind: 'bodyweight' } as SetLike], 80);
+  assert.equal(finished, 800);
+  const file = toBackupJson(
+    [
+      {
+        id: 'w1', name: 'Pull', startedAt: 0, endedAt: 1000, notes: null,
+        durationSeconds: 1, totalVolume: finished, totalSets: 1, prCount: 0,
+        exercises: [{ name: 'Pullups', note: null, supersetGroup: null, sets: [pullUps] }],
+      },
+    ],
+    { name: 'Me', initials: 'ME' },
+  );
+  const [w] = backupWorkouts(file) as { total_volume: number; exercises: { sets: JsonSet[] }[] }[];
+  const counted = workoutVolume(w.exercises[0].sets.map(readJsonSet) as SetLike[]);
+  assert.equal(counted, 0);
+  assert.equal(restoredVolume(w.total_volume, counted), finished);
+});
+
+test('a backup that states no usable volume is counted from its sets', () => {
+  for (const stated of [undefined, null, '800', -1]) assert.equal(restoredVolume(stated, 480), 480);
+  assert.equal(restoredVolume(0, 480), 0);
 });

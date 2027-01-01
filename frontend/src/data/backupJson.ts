@@ -41,6 +41,16 @@ export function readJsonSet(ps: JsonSet): BackupSet {
 }
 
 /**
+ * A restored workout's volume: what the backup says it was, as counted when it
+ * was finished. Counting it again would leave bodyweight sets out, because the
+ * file carries neither the bodyweight nor which exercises use it. `counted` is
+ * for a file that doesn't state one.
+ */
+export function restoredVolume(stated: unknown, counted: number): number {
+  return typeof stated === 'number' && Number.isFinite(stated) && stated >= 0 ? stated : counted;
+}
+
+/**
  * The workouts list of a JSON backup, or null when the file has none. Throws
  * on text that isn't JSON. Every other top-level key is read past, the
  * `profile` an export from a named profile carries included (#117): an import

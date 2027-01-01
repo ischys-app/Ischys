@@ -113,6 +113,12 @@ export function DraggableSheet({ visible, onClose, children, sheetStyle, handleO
     return { opacity: 1 - Math.min(1, Math.max(0, ty.value / h)) };
   });
 
+  // What it held while open is what slides away. Its owner has often cleared
+  // that by then (which muscle, which exercise), and the sheet emptied on its
+  // way down.
+  const held = useRef(children);
+  if (visible) held.current = children;
+
   if (!rendered) return null;
 
   const onSheetLayout = (ev: { nativeEvent: { layout: { height: number } } }) => {
@@ -128,7 +134,7 @@ export function DraggableSheet({ visible, onClose, children, sheetStyle, handleO
 
   // handleOnly: pan only the first child (grabber + header) so a nested
   // ScrollView in the remaining children keeps scrolling normally.
-  const kids = Children.toArray(children);
+  const kids = Children.toArray(held.current);
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
@@ -148,7 +154,7 @@ export function DraggableSheet({ visible, onClose, children, sheetStyle, handleO
         ) : (
           <GestureDetector gesture={pan}>
             <Animated.View style={[sheetStyle, sheetAnim]} onLayout={onSheetLayout}>
-              {children}
+              {held.current}
             </Animated.View>
           </GestureDetector>
         )}

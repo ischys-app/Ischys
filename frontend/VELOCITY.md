@@ -38,6 +38,7 @@ Ischys is MIT. The RepOne BLE protocol (`src/velocity/protocol.ts`: service and 
 
 **Setup**
 - **Settings → RepOne sensor:** connect a sensor, try a demo sensor (so the whole flow works without hardware), and set the end-set timeout and velocity stop.
+- **CSV / JSON export** (Settings → export): CSV rows gain velocity columns after `rpe` (kept reps, mean velocity avg / best / first / last, loss %, peak-end, peak, ROM, PKH, and each rep's mean and peak velocity separated by `;`), blank for sets without sensor reps. JSON sets with reps gain a `velocity` object: the summary plus every rep as the sensor sent it, thrown-out and misread reps marked (`src/velocity/exportVelocity.ts`). Import reads past both; velocity isn't restored.
 
 ## Where it lives
 
@@ -55,7 +56,7 @@ Ischys is MIT. The RepOne BLE protocol (`src/velocity/protocol.ts`: service and 
 
 - Per-set reps, videos and 1RM tests are kept in the profile database, in the `velo_sets`, `velo_1rm_tests` and `velo_tested_1rm` tables.
 - The tables are created with `CREATE TABLE IF NOT EXISTS` rather than a Drizzle migration. Converting them to a migration would be straightforward if preferred.
-- They are not yet included in backups or exports.
+- Set reps go out with the CSV / JSON export (see above); an import doesn't restore them. Videos and 1RM tests aren't exported.
 - Device settings (timeout, velocity stop, MVT per exercise) use the expo-sqlite kv-store.
 
 ## New dependencies

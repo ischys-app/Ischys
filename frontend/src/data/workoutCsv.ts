@@ -4,6 +4,8 @@
  */
 import { normalizeRpe } from '../domain/effort.ts';
 import { toKg, type Unit } from '../domain/units.ts';
+import { VELOCITY_CSV_COLUMNS, velocityCsvCells } from '../velocity/exportVelocity.ts';
+import type { VelocityRep } from '../velocity/logic.ts';
 
 export const CSV_COLUMNS = [
   'title', 'start_time', 'end_time', 'description', 'exercise_title', 'superset_id',
@@ -110,13 +112,15 @@ export type ExportWorkout = {
       reps: number | null;
       /** Effort as RPE; written to the `rpe` column, blank when unrated. */
       rpe?: number | null;
+      /** The set's velocity-sensor reps, written to the velocity columns. */
+      velocity?: readonly VelocityRep[];
     }[];
   }[];
 };
 
 /** Serialize workouts to a CSV string. */
 export function toWorkoutCsv(workouts: ExportWorkout[]): string {
-  const lines = [CSV_COLUMNS.join(',')];
+  const lines = [[...CSV_COLUMNS, ...VELOCITY_CSV_COLUMNS].join(',')];
   for (const w of workouts) {
     const start = fmtCsvTime(w.startedAt);
     const end = w.endedAt === null ? '' : fmtCsvTime(w.endedAt);
@@ -126,6 +130,7 @@ export function toWorkoutCsv(workouts: ExportWorkout[]): string {
           w.name, start, end, w.notes ?? '', ex.name,
           ex.supersetGroup ?? '', ex.note ?? '', s.position, SET_TYPE_OUT[s.type] ?? 'normal',
           s.weight ?? '', s.reps ?? '', '', '', s.rpe ?? '',
+          ...velocityCsvCells(s.velocity),
         ].map(csvCell).join(','));
       }
     }

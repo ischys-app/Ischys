@@ -40,6 +40,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<RoutineListItem | null>(null);
   const [active, setActive] = useState<WorkoutListItem | null>(null);
+  const [barReach, setBarReach] = useState(0);
 
   const refreshDashboard = useCallback(() => {
     return getDashboard()
@@ -150,7 +151,12 @@ export default function Home() {
     <View style={styles.root}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, headerH ? { paddingTop: headerH } : null]}
+        contentContainerStyle={[
+          styles.content,
+          headerH ? { paddingTop: headerH } : null,
+          // So the last thing on the page can be scrolled clear of the bar.
+          active && barReach ? { paddingBottom: barReach + 16 } : null,
+        ]}
       >
         {error && <Text style={styles.error}>{error}</Text>}
         {!data && !error && <Text style={styles.loading}>{t('common.loading')}</Text>}
@@ -167,11 +173,12 @@ export default function Home() {
 
       </ScrollView>
 
-      {active && !isFirstRun && (
+      {active && (
         <ResumeWorkoutBar
           name={active.name}
           startedAt={active.started_at}
           onPress={() => router.push(`/workout/${active.id}`)}
+          onReach={setBarReach}
         />
       )}
 

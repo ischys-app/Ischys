@@ -31,12 +31,14 @@ type Props = {
   /** ISO timestamp the workout started. The bar ticks its own clock. */
   startedAt: string;
   onPress: () => void;
+  /** How far up from the bottom of the screen the bar reaches, for what scrolls under it. */
+  onReach: (height: number) => void;
 };
 
 /** Whole seconds elapsed since `startedAt`, clamped at >= 0. */
 const elapsedSeconds = (startedAt: string): number => secondsSince(startedAt);
 
-export function ResumeWorkoutBar({ name, startedAt, onPress }: Props) {
+export function ResumeWorkoutBar({ name, startedAt, onPress, onReach }: Props) {
   const scheme = useThemed();
   const [seconds, setSeconds] = useState(() => elapsedSeconds(startedAt));
   const insets = useSafeAreaInsets();
@@ -50,7 +52,11 @@ export function ResumeWorkoutBar({ name, startedAt, onPress }: Props) {
   }, [startedAt]);
 
   return (
-    <View style={[styles.shadow, { bottom }]} pointerEvents="box-none">
+    <View
+      style={[styles.shadow, { bottom }]}
+      pointerEvents="box-none"
+      onLayout={(e) => onReach(bottom + e.nativeEvent.layout.height)}
+    >
       <Pressable onPress={onPress}>
         <BlurView intensity={20} tint={scheme} style={[styles.clip, Platform.OS === 'android' && styles.clipAndroid]}>
           <View style={styles.tint} />

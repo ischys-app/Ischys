@@ -78,9 +78,11 @@ test('export -> import round-trips a set\'s effort rating', () => {
       { position: 3, type: 'normal', weight: 60, reps: 6 },
     ]),
   );
-  const lines = csv.trim().split('\n');
-  assert.equal(lines[0].split(',').at(-1), 'rpe');
-  assert.deepEqual(lines.slice(1).map((l) => l.split(',').at(-1)), ['8.5', '10', '', '']);
+  // The velocity columns follow `rpe`, so find it by name.
+  const rows = parseCsv(csv);
+  const rpeCol = rows[0].indexOf('rpe');
+  assert.equal(rpeCol, 13);
+  assert.deepEqual(rows.slice(1).map((r) => r[rpeCol]), ['8.5', '10', '', '']);
   assert.deepEqual(
     parseWorkoutCsv(csv).workouts[0].exercises[0].sets.map((s) => s.rpe),
     [8.5, 10, null, null],

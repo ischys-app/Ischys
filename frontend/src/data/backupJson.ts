@@ -3,6 +3,8 @@
  * round trip is node-tested; exportRepo.ts does the reading and writing.
  */
 import { normalizeRpe } from '../domain/effort.ts';
+import { velocityJson } from '../velocity/exportVelocity.ts';
+import type { VelocityRep } from '../velocity/logic.ts';
 
 /** A set as the backup file spells it. Every field is optional on the way in. */
 export type JsonSet = {
@@ -85,7 +87,8 @@ export type BackupWorkout = {
     name: string;
     note: string | null;
     supersetGroup: number | null;
-    sets: (BackupSet & { position: number })[];
+    /** `velocity`: the set's sensor reps (velocity-based training), if any. */
+    sets: (BackupSet & { position: number; velocity?: readonly VelocityRep[] })[];
   }[];
 };
 
@@ -112,7 +115,10 @@ export function toBackupJson(
       duration_seconds: w.durationSeconds, total_volume: w.totalVolume, total_sets: w.totalSets, pr_count: w.prCount,
       exercises: w.exercises.map((ex) => ({
         name: ex.name, note: ex.note, superset_group: ex.supersetGroup,
-        sets: ex.sets.map(toJsonSet),
+        sets: ex.sets.map((s) => {
+          const velocity = velocityJson(s.velocity);
+          return velocity ? { ...toJsonSet(s), velocity } : toJsonSet(s);
+        }),
       })),
     })),
   });

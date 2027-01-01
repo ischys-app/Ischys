@@ -343,6 +343,8 @@ export default function Profile() {
               {[
                 { label: t('profile.oneRmCalc'), sub: t('profile.oneRmSub'), to: '/one-rep-max' as const },
                 { label: t('profile.plateCalc'), sub: t('profile.plateSub'), to: '/plates' as const },
+                // VBT 1RM test.
+                { label: 'VBT 1RM test', sub: 'Estimate your 1RM from bar speed in 3–5 sets', to: '/velocity/one-rm-test' as const },
               ].map((tool, i) => (
                 <Pressable
                   key={tool.to}

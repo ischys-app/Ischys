@@ -2,7 +2,7 @@
  * Export / import on-device. Export is the user's backup; import reads a workout
  * CSV file and creates completed workouts locally.
  */
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { cacheDirectory, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
@@ -27,8 +27,48 @@ import { activeProfile, profileCount } from '../lib/activeProfile';
 import { exportFileStem } from '../domain/profiles';
 import { getProfile } from './profilesRepo';
 import { t } from '../i18n/t';
+import { parseStoredReps } from '../velocity/exportVelocity';
+import type { VelocityRep } from '../velocity/logic';
 
-type FullSet = { position: number; type: string; weight: number | null; reps: number | null; done: boolean; isPr: boolean; rpe: number | null };
+type FullSet = {
+  position: number;
+  type: string;
+  weight: number | null;
+  reps: number | null;
+  done: boolean;
+  isPr: boolean;
+  rpe: number | null;
+  /** The set's velocity-sensor reps, if it has any. */
+  velocity?: VelocityRep[];
+};
+
+/**
+ * Velocity-sensor reps by set id, read through `exec` so exporting
+ * another profile reads that profile's file. A profile that never used the
+ * sensor has no velo_sets table: that reads as no reps.
+ */
+async function velocityBySet(exec: Executor, setIds: readonly string[]): Promise<Map<string, VelocityRep[]>> {
+  const out = new Map<string, VelocityRep[]>();
+  for (let i = 0; i < setIds.length; i += 200) {
+    const chunk = setIds.slice(i, i + 200);
+    let rows: { set_id: string; reps: string }[];
+    try {
+      rows = await exec.all<{ set_id: string; reps: string }>(
+        sql`SELECT set_id, reps FROM velo_sets WHERE reps <> '[]' AND set_id IN (${sql.join(
+          chunk.map((id) => sql`${id}`),
+          sql`, `,
+        )})`,
+      );
+    } catch {
+      return out;
+    }
+    for (const r of rows) {
+      const reps = parseStoredReps(r.reps);
+      if (reps.length) out.set(r.set_id, reps);
+    }
+  }
+  return out;
+}
 type FullExercise = { name: string; note: string | null; supersetGroup: number | null; sets: FullSet[] };
 type FullWorkout = {
   id: string;
@@ -46,6 +86,8 @@ type FullWorkout = {
 async function gatherCompleted(exec: Executor): Promise<FullWorkout[]> {
   const workouts = await exec.select().from(schema.workouts).where(eq(schema.workouts.status, 'completed')).orderBy(asc(schema.workouts.startedAt));
   const out: FullWorkout[] = [];
+  const setIds: string[] = [];
+  const setById = new Map<string, FullSet>();
   for (const w of workouts) {
     const wes = await exec.select().from(schema.workoutExercises).where(eq(schema.workoutExercises.workoutId, w.id)).orderBy(asc(schema.workoutExercises.position));
     const exRows = wes.length ? await exec.select().from(schema.exercises).where(inArray(schema.exercises.id, wes.map((we) => we.exerciseId))) : [];
@@ -57,7 +99,12 @@ async function gatherCompleted(exec: Executor): Promise<FullWorkout[]> {
         name: nameById.get(we.exerciseId) ?? '',
         note: we.note,
         supersetGroup: we.supersetGroup,
-        sets: sets.map((s) => ({ position: s.position, type: s.type, weight: s.weight, reps: s.reps, done: s.done !== 0, isPr: s.isPr !== 0, rpe: s.rpe ?? null })),
+        sets: sets.map((s) => {
+          const full: FullSet = { position: s.position, type: s.type, weight: s.weight, reps: s.reps, done: s.done !== 0, isPr: s.isPr !== 0, rpe: s.rpe ?? null };
+          setIds.push(s.id);
+          setById.set(s.id, full);
+          return full;
+        }),
       });
     }
     out.push({
@@ -65,6 +112,10 @@ async function gatherCompleted(exec: Executor): Promise<FullWorkout[]> {
       durationSeconds: w.durationSeconds, totalVolume: w.totalVolume, totalSets: w.totalSets, prCount: w.prCount,
       exercises,
     });
+  }
+  for (const [id, reps] of await velocityBySet(exec, setIds)) {
+    const s = setById.get(id);
+    if (s) s.velocity = reps;
   }
   return out;
 }

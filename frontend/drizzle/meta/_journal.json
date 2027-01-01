@@ -99,6 +99,13 @@
       "when": 1790001100000,
       "tag": "0013_rename_bulgarian_split_squats",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1790001200000,
+      "tag": "0014_add_history_indexes",
+      "breakpoints": true
     }
   ]
 }

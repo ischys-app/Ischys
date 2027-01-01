@@ -12,7 +12,16 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Exercise } from '../components/workout/types';
 import { locateNextSet } from '../lib/nextSet';
-import { loadForSets, loadVbtHistory, saveReps } from './data';
+import {
+  addTestedOneRm,
+  deleteTestedOneRm,
+  loadForSets,
+  loadTestedOneRm,
+  loadVbtHistory,
+  saveReps,
+  updateTestedOneRm,
+} from './data';
+import { changesForExercise, newOneRmId as newId, type LiftedSet } from './testedOneRm';
 import { lastAtWeight, readiness, type Readiness, type VbtSet } from './history';
 import * as Haptics from 'expo-haptics';
 import { Vibration } from 'react-native';
@@ -205,6 +214,68 @@ export function useWorkoutVelocity({ enabled, workoutId, exercises, unit, onReps
     [],
   );
 
+  /**
+   * Tested 1RM: a done working set heavier than the lift's 1RM (one rep or
+   * more) becomes its new 1RM, and stops being it if the set is edited back.
+   */
+  const [newOneRm, setNewOneRm] = useState<Record<string, number>>({});
+  const doneKey = exercises
+    .map(
+      (e) =>
+        `${e.exerciseCatalogId}:${e.kind}:` +
+        e.sets.map((s) => `${s.id}/${s.done ? 1 : 0}/${s.type}/${s.weight || s.prevWeight || ''}/${s.reps || s.prevReps || ''}`).join(';'),
+    )
+    .join('|');
+  useEffect(() => {
+    if (!enabled) return;
+    const toKg = (text: string | undefined) => {
+      const n = Number((text ?? '').replace(',', '.'));
+      return n > 0 ? (unit === 'lb' ? n * 0.45359237 : n) : null;
+    };
+    const found: Record<string, number> = {};
+    let changed = false;
+    for (const ex of exercisesRef.current) {
+      if (!ex.exerciseCatalogId || ex.kind !== 'weighted') continue;
+      try {
+        const entries = loadTestedOneRm([ex.exerciseCatalogId]);
+        const sets: LiftedSet[] = ex.sets.map((s) => ({
+          setId: s.id,
+          exerciseId: ex.exerciseCatalogId!,
+          kg: toKg(s.weight || s.prevWeight),
+          reps: Number(s.reps || s.prevReps || 0) || 0,
+          done: s.done,
+          warmup: s.type === 'warmup',
+          at: Date.now(),
+        }));
+        for (const c of changesForExercise(entries, sets)) {
+          changed = true;
+          if (c.kind === 'add') addTestedOneRm({ ...c.entry, id: newId() });
+          else if (c.kind === 'update') updateTestedOneRm(c.id, c.kg, c.reps);
+          else if (c.kind === 'remove') deleteTestedOneRm(c.id);
+        }
+        const ids = new Set(ex.sets.map((s) => s.id));
+        for (const e of loadTestedOneRm([ex.exerciseCatalogId]))
+          if (e.source === 'lift' && e.setId && ids.has(e.setId)) found[e.setId] = e.kg;
+      } catch {
+        // the 1RM can catch up next time; never break the workout
+      }
+    }
+    setNewOneRm(found);
+    if (changed) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      velocityStore.set((s) => ({ oneRmVersion: s.oneRmVersion + 1 }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, doneKey, unit]);
+
+  /** "★ New 1RM 182.5 kg" under the set that did it. */
+  const oneRmFor = (setId: string): string | null => {
+    const kg = newOneRm[setId];
+    if (kg == null) return null;
+    const shown = unit === 'lb' ? Math.round((kg / 0.45359237) * 10) / 10 : Math.round(kg * 100) / 100;
+    return `★ NEW 1RM · ${shown} ${unit}`;
+  };
+
   // History of the exercises on screen (last year), for the readiness and last-time notes.
   const catalogKey = exercises.map((e) => e.exerciseCatalogId ?? '').join(',');
   const [history, setHistory] = useState<Map<string, VbtSet[]>>(() => new Map());
@@ -278,6 +349,7 @@ export function useWorkoutVelocity({ enabled, workoutId, exercises, unit, onReps
   return {
     noteFor,
     beforeFor,
+    oneRmFor,
     toggleRep,
     liveSetId: live?.setId ?? null,
     secondsLeft: secondsToClose(liveReps, velocityStore.get().timeoutSec, now),

@@ -65,6 +65,8 @@ export type VelocityState = {
   velocityStop: VelocityStop;
   /** Sets where the velocity stop fired, with why. */
   stopped: Record<string, string>;
+  /** Bumped whenever a tested 1RM changes, so screens showing one reload it. */
+  oneRmVersion: number;
 };
 
 const STOP_KEY = 'velocity.stop';
@@ -106,6 +108,7 @@ export const velocityStore = createStore<VelocityState>({
   timeoutSec: loadTimeout(),
   velocityStop: loadStop(),
   stopped: {},
+  oneRmVersion: 0,
 });
 
 export function setTimeoutSec(sec: number): void {

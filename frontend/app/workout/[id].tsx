@@ -2083,6 +2083,7 @@ export default function ActiveWorkout() {
                   live={velocity.liveSetId === setId}
                   note={velocity.noteFor(setId)}
                   before={velocity.beforeFor(setId)}
+                  badge={velocity.oneRmFor(setId)}
                   onToggleRep={velocity.toggleRep}
                   title={`${ex.name} · set ${ex.sets.findIndex((s) => s.id === setId) + 1}`}
                 />

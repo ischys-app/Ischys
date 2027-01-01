@@ -19,7 +19,15 @@ import { color, font, themed, withAlpha } from '../../src/theme/tokens';
 import { useThemed } from '../../src/theme/ThemeProvider';
 import { ScreenHeader } from '../../src/velocity/components/ScreenHeader';
 import { SensorStrip } from '../../src/velocity/components/SensorStrip';
-import { loadOneRmTests, loadTrainedExercises, loadVbtHistory, saveOneRmTest, type TrainedExercise } from '../../src/velocity/data';
+import {
+  loadOneRmTests,
+  loadTestedOneRm,
+  loadTrainedExercises,
+  loadVbtHistory,
+  saveOneRmTest,
+  type TrainedExercise,
+} from '../../src/velocity/data';
+import { currentOneRm } from '../../src/velocity/testedOneRm';
 import { lvProfile, MVT_OPTIONS } from '../../src/velocity/history';
 import {
   equipmentCaveat,
@@ -66,13 +74,13 @@ export default function OneRmTestScreen() {
 
   const exercise = exercises.find((e) => e.id === exId) ?? null;
 
-  /** Prefill: last test, else velocity profile (28 days), else best rep e1RM. */
+  /** Prefill: tested 1RM, else last VBT test, else velocity profile (28 days), else best rep e1RM. */
   const pick = (e: TrainedExercise) => {
     setExId(e.id);
     setMvtState(getMvt(e.id));
     let kg: number | null = null;
     try {
-      kg = loadOneRmTests(e.id)[0]?.oneRm ?? null;
+      kg = currentOneRm(loadTestedOneRm([e.id]))?.kg ?? loadOneRmTests(e.id)[0]?.oneRm ?? null;
       if (kg == null) {
         const sets = loadVbtHistory([e.id]).get(e.id) ?? [];
         const last = sets.length ? Math.max(...sets.map((s) => s.at)) : 0;

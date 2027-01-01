@@ -12,6 +12,7 @@ import { currentConnection } from '../db/client';
 import type { VbtSet } from './history';
 import type { TestPoint } from './oneRmTest';
 import type { SetVideo, VelocityRep } from './logic';
+import type { OneRmEntry } from './testedOneRm';
 
 const ready = new Set<string>();
 
@@ -35,7 +36,17 @@ function conn() {
          one_rm REAL NOT NULL,
          r2 REAL NOT NULL,
          confirmed_kg REAL
-       );`,
+       );
+       CREATE TABLE IF NOT EXISTS velo_tested_1rm (
+         id TEXT PRIMARY KEY NOT NULL,
+         exercise_id TEXT NOT NULL,
+         at INTEGER NOT NULL,
+         kg REAL NOT NULL,
+         source TEXT NOT NULL,
+         set_id TEXT,
+         reps INTEGER
+       );
+       CREATE INDEX IF NOT EXISTS velo_tested_1rm_ex ON velo_tested_1rm (exercise_id, at);`,
     );
     ready.add(c.fileName);
   }
@@ -43,6 +54,72 @@ function conn() {
 }
 
 type Row = { set_id: string; reps: string; video_uri: string | null; video_at: number | null };
+
+// --- tested 1RM ---
+
+type OneRmRow = {
+  id: string;
+  exercise_id: string;
+  at: number;
+  kg: number;
+  source: string;
+  set_id: string | null;
+  reps: number | null;
+};
+
+const toEntry = (r: OneRmRow): OneRmEntry => ({
+  id: r.id,
+  exerciseId: r.exercise_id,
+  at: r.at,
+  kg: r.kg,
+  source: r.source === 'lift' ? 'lift' : 'manual',
+  setId: r.set_id,
+  reps: r.reps,
+});
+
+/** Tested-1RM history of some exercises, newest first. */
+export function loadTestedOneRm(exerciseIds: readonly string[]): OneRmEntry[] {
+  const ids = [...new Set(exerciseIds)].filter(Boolean);
+  if (!ids.length) return [];
+  return conn()
+    .getAllSync<OneRmRow>(
+      `SELECT id, exercise_id, at, kg, source, set_id, reps FROM velo_tested_1rm
+        WHERE exercise_id IN (${ids.map(() => '?').join(',')}) ORDER BY at DESC, kg DESC`,
+      ids as string[],
+    )
+    .map(toEntry);
+}
+
+export function addTestedOneRm(e: OneRmEntry): void {
+  conn().runSync(
+    `INSERT INTO velo_tested_1rm (id, exercise_id, at, kg, source, set_id, reps) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [e.id, e.exerciseId, e.at, e.kg, e.source, e.setId, e.reps],
+  );
+}
+
+export function updateTestedOneRm(id: string, kg: number, reps: number | null, at?: number): void {
+  if (at != null) conn().runSync(`UPDATE velo_tested_1rm SET kg = ?, reps = ?, at = ? WHERE id = ?`, [kg, reps, at, id]);
+  else conn().runSync(`UPDATE velo_tested_1rm SET kg = ?, reps = ? WHERE id = ?`, [kg, reps, id]);
+}
+
+/** The heaviest done working set of one or more reps ever logged for an exercise. */
+export function heaviestLifted(exerciseId: string): { kg: number; reps: number; at: number; setId: string } | null {
+  const row = conn().getFirstSync<{ weight: number; reps: number; started_at: number; id: string }>(
+    `SELECT s.weight, s.reps, w.started_at, s.id
+       FROM workout_sets s
+       JOIN workout_exercises we ON we.id = s.workout_exercise_id
+       JOIN workouts w ON w.id = we.workout_id
+      WHERE we.exercise_id = ? AND s.done = 1 AND s.type <> 'warmup'
+        AND s.weight > 0 AND s.reps >= 1
+      ORDER BY s.weight DESC, w.started_at DESC LIMIT 1`,
+    [exerciseId],
+  );
+  return row ? { kg: row.weight, reps: row.reps, at: row.started_at, setId: row.id } : null;
+}
+
+export function deleteTestedOneRm(id: string): void {
+  conn().runSync(`DELETE FROM velo_tested_1rm WHERE id = ?`, [id]);
+}
 
 export function loadForSets(setIds: readonly string[]): {
   reps: Record<string, VelocityRep[]>;

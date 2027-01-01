@@ -91,7 +91,7 @@ export function VbtSection({ exerciseId }: { exerciseId: string }) {
           {test ? (
             <View style={styles.tiles}>
               <Tile
-                label="TESTED 1RM"
+                label="VBT TEST 1RM"
                 value={w(test.oneRm, unit)}
                 hint={`${date(test.at)} · R² ${test.r2} · MVT ${test.mvt.toFixed(2)} · ${test.points.length} sets`}
               />

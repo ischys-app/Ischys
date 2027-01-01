@@ -35,9 +35,11 @@ type Props = {
   before?: string | null;
   /** Left padding, to line up with the screen's set rows (48 in a workout). */
   indent?: number;
+  /** "★ NEW 1RM · 182.5 kg" when this set set a new tested 1RM. */
+  badge?: string | null;
 };
 
-export function SetVelocityLine({ setId, live, note, onToggleRep, title, before, indent = 48 }: Props) {
+export function SetVelocityLine({ setId, live, note, onToggleRep, title, before, indent = 48, badge }: Props) {
   useThemed();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -46,9 +48,10 @@ export function SetVelocityLine({ setId, live, note, onToggleRep, title, before,
   const stopped = velocityStore.use((s) => s.stopped[setId]);
   const s = summarize(reps);
   if (!s && !video && !reps?.length) {
-    return before ? (
+    return before || badge ? (
       <View style={[styles.wrap, { paddingLeft: indent }]}>
-        <Text style={styles.before}>{before}</Text>
+        {badge ? <Text style={styles.badge}>{badge}</Text> : null}
+        {before ? <Text style={styles.before}>{before}</Text> : null}
       </View>
     ) : null;
   }
@@ -90,6 +93,7 @@ export function SetVelocityLine({ setId, live, note, onToggleRep, title, before,
         ) : null}
       </View>
       {s ? <Text style={styles.reps}>{detailLine(s)}</Text> : null}
+      {badge ? <Text style={styles.badge}>{badge}</Text> : null}
       {stopped ? <Text style={styles.stop}>■ VELOCITY STOP · {stopped}</Text> : null}
       {reps?.length ? (
         <View style={styles.chips}>
@@ -152,6 +156,7 @@ const styles = themed(() =>
     chipBest: { color: color.success, fontFamily: font.monoMedium },
     chipTextOff: { color: color.text3, textDecorationLine: 'line-through' },
     hint: { fontFamily: font.bodyRegular, fontSize: 11, color: color.text3 },
+    badge: { fontFamily: font.monoMedium, fontSize: 11, color: color.success },
     before: { fontFamily: font.monoRegular, fontSize: 11, lineHeight: 16, color: color.text2 },
     stop: { fontFamily: font.monoMedium, fontSize: 11, color: color.error, marginTop: 2 },
     note: { borderLeftWidth: 2, paddingLeft: 8, marginTop: 4 },

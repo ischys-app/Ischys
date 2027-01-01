@@ -60,6 +60,7 @@ import { equipmentLabel } from '../../src/i18n/catalogNames';
 import { t } from '../../src/i18n';
 import { VbtSection } from '../../src/velocity/components/VbtSection';
 import { SetVelocityLine } from '../../src/velocity/components/SetVelocityLine';
+import { TestedOneRmCard } from '../../src/velocity/components/TestedOneRmCard';
 import { velocitySetIds } from '../../src/velocity/data';
 import { useStoredVelocity } from '../../src/velocity/useStoredVelocity';
 
@@ -233,6 +234,7 @@ export default function ExerciseDetail() {
           <HistoryTab history={history} exerciseId={id ?? ''} exerciseName={exercise?.name ?? ''} />
         ) : (
           <>
+            {id ? <TestedOneRmCard exerciseId={id} /> : null}
             <ChartsTab
               records={records}
               charts={charts}
